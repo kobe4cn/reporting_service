@@ -1,0 +1,73 @@
+[package]
+name = "insightflow-streaming-service"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Real-time data streaming and event processing service for InsightFlow BI Platform"
+
+[dependencies]
+# Internal dependencies
+insightflow-common = { path = "../shared/common" }
+insightflow-domain = { path = "../shared/domain" }
+insightflow-infrastructure = { path = "../shared/infrastructure" }
+
+# Web framework
+axum.workspace = true
+axum-extra.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+hyper.workspace = true
+
+# Async runtime
+tokio.workspace = true
+tokio-util.workspace = true
+futures.workspace = true
+async-trait.workspace = true
+
+# Serialization
+serde.workspace = true
+serde_json.workspace = true
+
+# Database
+sqlx.workspace = true
+sea-orm.workspace = true
+
+# Redis for pub/sub and stream state
+redis.workspace = true
+
+# Message queue for event streaming
+async-nats.workspace = true
+
+# Kafka
+rdkafka.workspace = true
+
+# WebSocket
+tokio-tungstenite.workspace = true
+
+# Validation
+validator.workspace = true
+
+# Error handling
+thiserror.workspace = true
+anyhow.workspace = true
+
+# Logging
+tracing.workspace = true
+
+# UUID & Time
+uuid.workspace = true
+chrono.workspace = true
+
+# HTTP Client
+reqwest.workspace = true
+
+# Utilities
+dashmap.workspace = true
+parking_lot.workspace = true
+bytes.workspace = true
+
+[dev-dependencies]
+mockall.workspace = true
+fake.workspace = true
+wiremock.workspace = true

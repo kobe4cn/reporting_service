@@ -1,0 +1,29 @@
+[package]
+name = "insightflow-domain"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+insightflow-common = { path = "../common" }
+
+# Serialization
+serde.workspace = true
+serde_json.workspace = true
+
+# Database
+sea-orm.workspace = true
+
+# UUID & Time
+uuid.workspace = true
+chrono.workspace = true
+
+# Validation
+validator.workspace = true
+
+# Utilities
+async-trait.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

@@ -1,0 +1,220 @@
+# InsightFlow BI Platform - Release Pipeline
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # ============================================
+  # Create Release
+  # ============================================
+  release:
+    name: Create Release
+    runs-on: ubuntu-latest
+    outputs:
+      upload_url: ${{ steps.create_release.outputs.upload_url }}
+      version: ${{ steps.get_version.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get version
+        id: get_version
+        run: echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Generate changelog
+        id: changelog
+        uses: mikepenz/release-changelog-builder-action@v4
+        with:
+          configuration: .github/changelog-config.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create Release
+        id: create_release
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref }}
+          release_name: InsightFlow BI Platform v${{ steps.get_version.outputs.version }}
+          body: ${{ steps.changelog.outputs.changelog }}
+          draft: false
+          prerelease: ${{ contains(github.ref, 'alpha') || contains(github.ref, 'beta') || contains(github.ref, 'rc') }}
+
+  # ============================================
+  # Build Release Binaries
+  # ============================================
+  build-binaries:
+    name: Build Binaries
+    runs-on: ${{ matrix.os }}
+    needs: release
+
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            suffix: linux-amd64
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            suffix: linux-arm64
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            suffix: darwin-amd64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            suffix: darwin-arm64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-action@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install cross-compilation tools
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package binaries
+        run: |
+          mkdir -p dist
+          for service in api-gateway auth-service metadata-service query-service visualization-service analytics-service collaboration-service embedding-service; do
+            if [ -f "target/${{ matrix.target }}/release/insightflow-${service}" ]; then
+              cp "target/${{ matrix.target }}/release/insightflow-${service}" "dist/"
+            fi
+          done
+          cd dist
+          tar -czvf ../insightflow-${{ needs.release.outputs.version }}-${{ matrix.suffix }}.tar.gz *
+
+      - name: Upload Release Asset
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ needs.release.outputs.upload_url }}
+          asset_path: ./insightflow-${{ needs.release.outputs.version }}-${{ matrix.suffix }}.tar.gz
+          asset_name: insightflow-${{ needs.release.outputs.version }}-${{ matrix.suffix }}.tar.gz
+          asset_content_type: application/gzip
+
+  # ============================================
+  # Build & Push Release Docker Images
+  # ============================================
+  docker-release:
+    name: Build Release Docker Images
+    runs-on: ubuntu-latest
+    needs: release
+
+    strategy:
+      matrix:
+        service:
+          - api-gateway
+          - auth-service
+          - metadata-service
+          - query-service
+          - visualization-service
+          - analytics-service
+          - collaboration-service
+          - embedding-service
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/Dockerfile.backend
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ needs.release.outputs.version }}
+            ghcr.io/${{ github.repository }}/${{ matrix.service }}:latest
+          build-args: |
+            BUILD_SERVICE=${{ matrix.service }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          platforms: linux/amd64,linux/arm64
+
+  # ============================================
+  # Publish to Crates.io (Optional)
+  # ============================================
+  publish-crates:
+    name: Publish to Crates.io
+    runs-on: ubuntu-latest
+    needs: release
+    if: ${{ !contains(github.ref, 'alpha') && !contains(github.ref, 'beta') && !contains(github.ref, 'rc') }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-action@stable
+
+      - name: Publish shared crates
+        run: |
+          # Publish in dependency order
+          cargo publish -p insightflow-common --token ${{ secrets.CRATES_IO_TOKEN }} || true
+          sleep 30
+          cargo publish -p insightflow-domain --token ${{ secrets.CRATES_IO_TOKEN }} || true
+          sleep 30
+          cargo publish -p insightflow-infrastructure --token ${{ secrets.CRATES_IO_TOKEN }} || true
+        continue-on-error: true
+
+  # ============================================
+  # Notify Release
+  # ============================================
+  notify:
+    name: Notify Release
+    runs-on: ubuntu-latest
+    needs: [release, build-binaries, docker-release]
+
+    steps:
+      - name: Send Slack notification
+        uses: slackapi/slack-github-action@v1.25.0
+        with:
+          payload: |
+            {
+              "text": "InsightFlow BI Platform v${{ needs.release.outputs.version }} has been released!",
+              "blocks": [
+                {
+                  "type": "header",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "🚀 New Release: InsightFlow BI Platform v${{ needs.release.outputs.version }}"
+                  }
+                },
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "A new version of InsightFlow BI Platform has been released.\n\n*Release Notes:* <${{ github.event.repository.html_url }}/releases/tag/v${{ needs.release.outputs.version }}|View on GitHub>"
+                  }
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
+        continue-on-error: true

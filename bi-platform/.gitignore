@@ -1,0 +1,55 @@
+# 依赖
+node_modules/
+target/
+
+# 构建产物
+dist/
+build/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# 环境配置
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# 日志
+logs/
+*.log
+npm-debug.log*
+
+# 测试覆盖率
+coverage/
+*.lcov
+
+# 操作系统
+.DS_Store
+Thumbs.db
+
+# Rust 特定
+Cargo.lock
+**/*.rs.bk
+
+# 临时文件
+tmp/
+temp/
+*.tmp
+
+# 数据库
+*.db
+*.sqlite
+
+# 密钥和证书
+*.pem
+*.key
+*.crt
+*.p12

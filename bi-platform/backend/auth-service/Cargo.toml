@@ -1,0 +1,70 @@
+[package]
+name = "insightflow-auth-service"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Authentication and authorization service for InsightFlow BI Platform"
+
+[dependencies]
+# Internal dependencies
+insightflow-common = { path = "../shared/common" }
+insightflow-domain = { path = "../shared/domain" }
+insightflow-infrastructure = { path = "../shared/infrastructure" }
+
+# Web framework
+axum.workspace = true
+axum-extra.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+
+# Async runtime
+tokio.workspace = true
+async-trait.workspace = true
+
+# Serialization
+serde.workspace = true
+serde_json.workspace = true
+
+# Database
+sqlx.workspace = true
+sea-orm.workspace = true
+
+# Redis for session management
+redis.workspace = true
+
+# Authentication
+jsonwebtoken.workspace = true
+argon2.workspace = true
+oauth2.workspace = true
+
+# Validation
+validator.workspace = true
+
+# Error handling
+thiserror.workspace = true
+anyhow.workspace = true
+
+# Logging
+tracing.workspace = true
+
+# UUID & Time
+uuid.workspace = true
+chrono.workspace = true
+
+# Cryptography
+rand.workspace = true
+
+# HTTP Client for OAuth/SAML
+reqwest.workspace = true
+
+# SAML support
+flate2 = "1.0"
+base64 = "0.22"
+sha2 = "0.10"
+urlencoding = "2.1"
+
+[dev-dependencies]
+mockall.workspace = true
+fake.workspace = true
+wiremock.workspace = true

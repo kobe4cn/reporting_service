@@ -1,0 +1,61 @@
+-- InsightFlow 数据库初始化脚本
+-- 此脚本在 PostgreSQL 容器首次启动时自动执行
+
+-- 启用必要的扩展
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pg_trgm";      -- 用于模糊搜索
+CREATE EXTENSION IF NOT EXISTS "btree_gin";    -- 用于 GIN 索引
+
+-- 创建默认 schema
+CREATE SCHEMA IF NOT EXISTS public;
+
+-- 创建租户管理 schema (系统级别，不按租户隔离)
+CREATE SCHEMA IF NOT EXISTS system;
+
+-- 系统级别的租户表
+CREATE TABLE IF NOT EXISTS system.tenants (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(255) NOT NULL,
+    slug VARCHAR(100) NOT NULL UNIQUE,
+    status VARCHAR(50) NOT NULL DEFAULT 'active',
+    plan VARCHAR(50) NOT NULL DEFAULT 'free',
+    settings JSONB DEFAULT '{}',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 创建索引
+CREATE INDEX IF NOT EXISTS idx_tenants_slug ON system.tenants(slug);
+CREATE INDEX IF NOT EXISTS idx_tenants_status ON system.tenants(status);
+
+-- 插入默认租户 (用于开发)
+INSERT INTO system.tenants (id, name, slug, status, plan)
+VALUES (
+    '00000000-0000-0000-0000-000000000001',
+    'Default Tenant',
+    'default',
+    'active',
+    'enterprise'
+) ON CONFLICT (slug) DO NOTHING;
+
+-- 为默认租户创建 schema
+CREATE SCHEMA IF NOT EXISTS tenant_00000000_0000_0000_0000_000000000001;
+
+-- 设置默认搜索路径
+ALTER DATABASE insightflow SET search_path TO public, system;
+
+-- 创建函数: 自动更新 updated_at
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+-- 输出完成消息
+DO $$
+BEGIN
+    RAISE NOTICE 'InsightFlow database initialized successfully';
+END
+$$;

@@ -1,0 +1,108 @@
+# InsightFlow BI Platform - Backend Services Dockerfile
+# Multi-stage build for optimized production images
+
+# ============================================
+# Stage 1: Build Environment
+# ============================================
+FROM rust:1.82-bookworm AS builder
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y \
+    pkg-config \
+    libssl-dev \
+    libpq-dev \
+    protobuf-compiler \
+    cmake \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set up cargo caching
+ENV CARGO_HOME=/usr/local/cargo
+ENV RUSTUP_HOME=/usr/local/rustup
+ENV PATH="${CARGO_HOME}/bin:${PATH}"
+
+WORKDIR /app
+
+# Copy workspace configuration first for better caching
+COPY Cargo.toml Cargo.lock ./
+COPY backend/Cargo.toml ./backend/
+
+# Copy all service Cargo.toml files
+COPY backend/api-gateway/Cargo.toml ./backend/api-gateway/
+COPY backend/auth-service/Cargo.toml ./backend/auth-service/
+COPY backend/metadata-service/Cargo.toml ./backend/metadata-service/
+COPY backend/query-service/Cargo.toml ./backend/query-service/
+COPY backend/visualization-service/Cargo.toml ./backend/visualization-service/
+COPY backend/analytics-service/Cargo.toml ./backend/analytics-service/
+COPY backend/collaboration-service/Cargo.toml ./backend/collaboration-service/
+COPY backend/embedding-service/Cargo.toml ./backend/embedding-service/
+COPY backend/shared/common/Cargo.toml ./backend/shared/common/
+COPY backend/shared/domain/Cargo.toml ./backend/shared/domain/
+COPY backend/shared/infrastructure/Cargo.toml ./backend/shared/infrastructure/
+
+# Create dummy source files for dependency caching
+RUN mkdir -p backend/api-gateway/src && echo "fn main() {}" > backend/api-gateway/src/main.rs && touch backend/api-gateway/src/lib.rs
+RUN mkdir -p backend/auth-service/src && echo "fn main() {}" > backend/auth-service/src/main.rs && touch backend/auth-service/src/lib.rs
+RUN mkdir -p backend/metadata-service/src && echo "fn main() {}" > backend/metadata-service/src/main.rs && touch backend/metadata-service/src/lib.rs
+RUN mkdir -p backend/query-service/src && echo "fn main() {}" > backend/query-service/src/main.rs && touch backend/query-service/src/lib.rs
+RUN mkdir -p backend/visualization-service/src && echo "fn main() {}" > backend/visualization-service/src/main.rs && touch backend/visualization-service/src/lib.rs
+RUN mkdir -p backend/analytics-service/src && echo "fn main() {}" > backend/analytics-service/src/main.rs && touch backend/analytics-service/src/lib.rs
+RUN mkdir -p backend/collaboration-service/src && echo "fn main() {}" > backend/collaboration-service/src/main.rs && touch backend/collaboration-service/src/lib.rs
+RUN mkdir -p backend/embedding-service/src && echo "fn main() {}" > backend/embedding-service/src/main.rs && touch backend/embedding-service/src/lib.rs
+RUN mkdir -p backend/shared/common/src && touch backend/shared/common/src/lib.rs
+RUN mkdir -p backend/shared/domain/src && touch backend/shared/domain/src/lib.rs
+RUN mkdir -p backend/shared/infrastructure/src && touch backend/shared/infrastructure/src/lib.rs
+
+# Build dependencies only (cached layer)
+RUN cargo build --release --workspace 2>/dev/null || true
+
+# Remove dummy source files
+RUN find backend -name "*.rs" -type f -delete
+
+# Copy actual source code
+COPY backend/ ./backend/
+
+# Build the service specified by BUILD_SERVICE arg
+ARG BUILD_SERVICE=api-gateway
+RUN cargo build --release -p insightflow-${BUILD_SERVICE}
+
+# ============================================
+# Stage 2: Runtime Environment
+# ============================================
+FROM debian:bookworm-slim AS runtime
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    ca-certificates \
+    libssl3 \
+    libpq5 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user for security
+RUN groupadd -r insightflow && useradd -r -g insightflow insightflow
+
+WORKDIR /app
+
+# Copy the built binary
+ARG BUILD_SERVICE=api-gateway
+COPY --from=builder /app/target/release/insightflow-${BUILD_SERVICE} /app/service
+
+# Set ownership
+RUN chown -R insightflow:insightflow /app
+
+# Switch to non-root user
+USER insightflow
+
+# Environment variables
+ENV RUST_LOG=info
+ENV RUST_BACKTRACE=1
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:${PORT:-8080}/health || exit 1
+
+# Default port (can be overridden)
+EXPOSE 8080
+
+# Run the service
+CMD ["/app/service"]

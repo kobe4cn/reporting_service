@@ -1,0 +1,60 @@
+[package]
+name = "insightflow-nlq-service"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Natural Language Query service with LLM integration for InsightFlow BI Platform"
+
+[dependencies]
+# Internal dependencies
+insightflow-common = { path = "../shared/common" }
+insightflow-domain = { path = "../shared/domain" }
+insightflow-infrastructure = { path = "../shared/infrastructure" }
+
+# Web framework
+axum.workspace = true
+axum-extra.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+
+# Async runtime
+tokio.workspace = true
+futures.workspace = true
+async-trait.workspace = true
+
+# Serialization
+serde.workspace = true
+serde_json.workspace = true
+
+# Database
+sqlx.workspace = true
+sea-orm.workspace = true
+
+# Redis for query caching
+redis.workspace = true
+
+# HTTP client for LLM API calls
+reqwest.workspace = true
+
+# Validation
+validator.workspace = true
+
+# Error handling
+thiserror.workspace = true
+anyhow.workspace = true
+
+# Logging
+tracing.workspace = true
+
+# UUID & Time
+uuid.workspace = true
+chrono.workspace = true
+
+# Text processing
+regex.workspace = true
+
+[dev-dependencies]
+mockall.workspace = true
+fake.workspace = true
+wiremock.workspace = true

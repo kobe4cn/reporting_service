@@ -1,0 +1,56 @@
+[package]
+name = "insightflow-testing"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Testing utilities and fixtures for InsightFlow BI Platform"
+
+[dependencies]
+# Internal dependencies
+insightflow-common = { path = "../common" }
+insightflow-domain = { path = "../domain" }
+
+# Async runtime
+tokio = { workspace = true, features = ["full", "test-util"] }
+futures.workspace = true
+async-trait.workspace = true
+
+# Serialization
+serde.workspace = true
+serde_json.workspace = true
+
+# Database
+sqlx.workspace = true
+
+# HTTP testing
+axum = { workspace = true, features = ["macros"] }
+tower = { workspace = true, features = ["util"] }
+hyper = { version = "1.0", features = ["full"] }
+http-body-util = "0.1"
+
+# Mock & Fake
+mockall.workspace = true
+fake.workspace = true
+wiremock.workspace = true
+
+# Assertions
+pretty_assertions = "1.4"
+assert_matches = "1.5"
+
+# Test utilities
+uuid.workspace = true
+chrono.workspace = true
+rand = "0.8"
+tempfile = "3.10"
+
+# Logging
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+[dev-dependencies]
+criterion = { version = "0.5", features = ["async_tokio"] }
+
+[[bench]]
+name = "benchmarks"
+harness = false

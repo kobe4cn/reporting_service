@@ -1,0 +1,61 @@
+# Prometheus 配置文件
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# Alertmanager 配置 (可选)
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+# 规则文件 (可选)
+rule_files: []
+
+# 抓取配置
+scrape_configs:
+  # Prometheus 自身监控
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # API Gateway
+  - job_name: 'api-gateway'
+    static_configs:
+      - targets: ['host.docker.internal:8080']
+    metrics_path: '/metrics'
+
+  # 后端服务
+  - job_name: 'backend-services'
+    static_configs:
+      - targets:
+          - 'host.docker.internal:8081'  # tenant-service
+          - 'host.docker.internal:8082'  # datasource-service
+          - 'host.docker.internal:8083'  # dataset-service
+          - 'host.docker.internal:8084'  # query-engine
+          - 'host.docker.internal:8085'  # dashboard-service
+          - 'host.docker.internal:8086'  # report-service
+          - 'host.docker.internal:8087'  # nlq-service
+          - 'host.docker.internal:8088'  # insight-service
+          - 'host.docker.internal:8089'  # stream-service
+          - 'host.docker.internal:8090'  # cache-service
+          - 'host.docker.internal:8091'  # quality-service
+          - 'host.docker.internal:8092'  # export-service
+    metrics_path: '/metrics'
+
+  # Redis
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis:6379']
+
+  # NATS
+  - job_name: 'nats'
+    static_configs:
+      - targets: ['nats:8222']
+    metrics_path: '/varz'
+
+  # ClickHouse
+  - job_name: 'clickhouse'
+    static_configs:
+      - targets: ['clickhouse:8123']
+    metrics_path: '/metrics'
