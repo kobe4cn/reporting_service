@@ -75,26 +75,65 @@ export const datasetService = {
    * 发布数据集
    * POST /api/v1/datasets/:id/publish
    */
-  publish: (id: string): Promise<Dataset> =>
-    apiClient.post<Dataset>(`${BASE_PATH}/${id}/publish`),
+  publish: (id: string, changeSummary?: string): Promise<Dataset> =>
+    apiClient.post<Dataset>(`${BASE_PATH}/${id}/publish`, { changeSummary }),
+
+  /**
+   * 取消发布数据集
+   * POST /api/v1/datasets/:id/unpublish
+   */
+  unpublish: (id: string): Promise<Dataset> =>
+    apiClient.post<Dataset>(`${BASE_PATH}/${id}/unpublish`),
+
+  /**
+   * 发布前验证
+   * POST /api/v1/datasets/:id/validate-publish
+   */
+  validatePublish: (id: string): Promise<{
+    valid: boolean;
+    errors: { field: string; message: string }[];
+  }> =>
+    apiClient.post(`${BASE_PATH}/${id}/validate-publish`),
 
   /**
    * 获取版本列表
    * GET /api/v1/datasets/:id/versions
    */
   getVersions: (id: string): Promise<{
-    version: number;
-    createdAt: string;
-    createdBy: string;
-  }[]> =>
+    items: {
+      id: string;
+      datasetId: string;
+      version: number;
+      schemaSnapshot: Record<string, unknown>;
+      changeSummary: string | null;
+      createdBy: string | null;
+      createdAt: string;
+    }[];
+    total: number;
+  }> =>
     apiClient.get(`${BASE_PATH}/${id}/versions`),
 
   /**
    * 获取特定版本
    * GET /api/v1/datasets/:id/versions/:version
    */
-  getVersion: (id: string, version: number): Promise<Dataset> =>
-    apiClient.get<Dataset>(`${BASE_PATH}/${id}/versions/${version}`),
+  getVersion: (id: string, version: number): Promise<{
+    id: string;
+    datasetId: string;
+    version: number;
+    schemaSnapshot: Record<string, unknown>;
+    changeSummary: string | null;
+    createdBy: string | null;
+    createdAt: string;
+  }> =>
+    apiClient.get(`${BASE_PATH}/${id}/versions/${version}`),
+
+  /**
+   * 恢复到指定版本
+   * POST /api/v1/datasets/:id/versions/:version/restore
+   */
+  restoreVersion: (id: string, version: number): Promise<Dataset> =>
+    apiClient.post<Dataset>(`${BASE_PATH}/${id}/versions/${version}/restore`),
 
   // ============ 字段管理 ============
 
@@ -202,6 +241,27 @@ export const datasetService = {
     apiClient.post<ValidateExpressionResult>(
       `${BASE_PATH}/${data.datasetId}/calculated-fields/validate`,
       { expression: data.expression }
+    ),
+
+  /**
+   * 预览计算字段表达式结果
+   * POST /api/v1/datasets/:id/calculated-fields/preview
+   * @param datasetId 数据集 ID
+   * @param expression 计算表达式
+   * @param limit 返回行数限制
+   * @param groupBy 分组字段列表（用于聚合查询）
+   * @param orderBy 排序配置列表
+   */
+  previewCalculatedField: (
+    datasetId: string,
+    expression: string,
+    limit?: number,
+    groupBy?: string[],
+    orderBy?: Array<{ field: string; direction: 'asc' | 'desc' }>
+  ): Promise<{ columns: string[]; rows: unknown[][] }> =>
+    apiClient.post<{ columns: string[]; rows: unknown[][] }>(
+      `${BASE_PATH}/${datasetId}/calculated-fields/preview`,
+      { expression, limit: limit ?? 10, groupBy: groupBy ?? [], orderBy: orderBy ?? [] }
     ),
 
   // ============ 数据预览与分析 ============

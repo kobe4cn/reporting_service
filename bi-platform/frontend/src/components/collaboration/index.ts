@@ -2,6 +2,25 @@
  * 协作组件统一导出
  */
 
+// 协作 Provider
+export {
+  default as CollaborationProvider,
+  useCollaboration,
+  useCollaborationOptional,
+  useResourceCollaboration,
+  useUnreadCount,
+  useOnlineUsers,
+  useConnectionStatus,
+} from './CollaborationProvider';
+export type {
+  CollaborationProviderProps,
+  CollaborationContextValue,
+  CollaborationState,
+  CollaborationActions,
+  ConnectionStatus,
+  CollaborationEventHandler,
+} from './CollaborationProvider';
+
 // 分享功能组件
 export { default as ShareDialog, ShareButton } from './ShareDialog';
 export type { ShareDialogProps, ShareButtonProps } from './ShareDialog';

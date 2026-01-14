@@ -725,7 +725,8 @@ mod tests {
         let sql = generator.generate(&stmt);
 
         assert!(sql.contains("LEFT JOIN orders"));
-        assert!(sql.contains("ON users.id = orders.user_id"));
+        // BinaryOp 表达式会被括号包裹
+        assert!(sql.contains("ON (users.id = orders.user_id)"));
     }
 
     #[test]

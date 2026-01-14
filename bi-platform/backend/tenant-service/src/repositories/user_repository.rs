@@ -8,6 +8,7 @@ use sea_orm::{
     DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, ColumnTrait,
     PaginatorTrait, Condition,
 };
+use uuid::Uuid;
 
 use insightflow_domain::entities::user::{
     self, Entity as UserEntity, Model as UserModel, UserStatus, UserRole,
@@ -42,8 +43,10 @@ impl UserRepository {
 
     /// 根据 ID 查找用户
     pub async fn find_by_id(&self, id: &str, tenant_id: &str) -> Result<Option<UserModel>, sea_orm::DbErr> {
-        UserEntity::find_by_id(id)
-            .filter(user::Column::TenantId.eq(tenant_id))
+        let uuid = Uuid::parse_str(id).map_err(|e| sea_orm::DbErr::Custom(e.to_string()))?;
+        let tenant_uuid = Uuid::parse_str(tenant_id).map_err(|e| sea_orm::DbErr::Custom(e.to_string()))?;
+        UserEntity::find_by_id(uuid)
+            .filter(user::Column::TenantId.eq(tenant_uuid))
             .filter(user::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
             .await

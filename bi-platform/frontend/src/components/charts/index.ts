@@ -79,3 +79,22 @@ export type {
   ChartToolbarProps,
   ChartWithToolbarProps,
 } from './ChartToolbar';
+
+// 图表模板
+export {
+  ChartTemplateGallery,
+  CHART_TEMPLATES,
+  TEMPLATE_CATEGORIES,
+  getTemplatesByCategory,
+  getTemplateById,
+  getPopularTemplates,
+  searchTemplates,
+} from './templates';
+export type {
+  ChartTemplate,
+  TemplateField,
+  TemplateCategory,
+  TemplateChartType,
+  EChartsConfigOverride,
+  ChartTemplateGalleryProps,
+} from './templates';

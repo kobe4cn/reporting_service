@@ -19,6 +19,7 @@ use insightflow_domain::entities::user::{Model as UserModel, UserRole, UserStatu
 use insightflow_domain::enums::permission::role_permissions;
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use redis::AsyncCommands;
+use serde_json;
 use std::sync::Arc;
 use tracing::{error, info, warn};
 use uuid::Uuid;
@@ -155,8 +156,8 @@ impl JwtService {
 
         let now = Utc::now();
         let claims = Claims {
-            sub: user.id.clone(),
-            tenant_id: user.tenant_id.clone(),
+            sub: user.id.to_string(),
+            tenant_id: user.tenant_id.to_string(),
             email: user.email.clone(),
             role: format!("{:?}", user.role).to_lowercase(),
             permissions,
@@ -187,8 +188,8 @@ impl JwtService {
     ) -> AppResult<(String, i64)> {
         let now = Utc::now();
         let claims = Claims {
-            sub: user.id.clone(),
-            tenant_id: user.tenant_id.clone(),
+            sub: user.id.to_string(),
+            tenant_id: user.tenant_id.to_string(),
             email: user.email.clone(),
             role: format!("{:?}", user.role).to_lowercase(),
             permissions: vec![],
@@ -572,8 +573,8 @@ impl AuthService {
 
         self.session_service
             .create_session(
-                &user.id,
-                &user.tenant_id,
+                &user.id.to_string(),
+                &user.tenant_id.to_string(),
                 &refresh_token,
                 device_info,
                 ip_address,
@@ -581,7 +582,7 @@ impl AuthService {
             .await?;
 
         // 更新最后登录时间
-        self.user_repo.update_last_login(&user.id).await?;
+        self.user_repo.update_last_login(&user.id.to_string()).await?;
 
         info!(
             user_id = %user.id,
@@ -620,15 +621,16 @@ impl AuthService {
         // 确定租户 ID
         let tenant_id = request
             .tenant_id
-            .unwrap_or_else(|| Uuid::new_v4().to_string());
+            .map(|id| Uuid::parse_str(&id).unwrap_or_else(|_| Uuid::new_v4()))
+            .unwrap_or_else(Uuid::new_v4);
 
         // 创建用户
-        let user_id = Uuid::new_v4().to_string();
+        let user_id = Uuid::new_v4();
         let now = Utc::now();
 
         let user = UserModel {
-            id: user_id.clone(),
-            tenant_id: tenant_id.clone(),
+            id: user_id,
+            tenant_id,
             email: email.clone(),
             password_hash: Some(password_hash),
             name: request.name,
@@ -659,7 +661,7 @@ impl AuthService {
 
         // 创建会话
         self.session_service
-            .create_session(&user.id, &user.tenant_id, &refresh_token, None, None)
+            .create_session(&user.id.to_string(), &user.tenant_id.to_string(), &refresh_token, None, None)
             .await?;
 
         info!(
@@ -723,8 +725,8 @@ impl AuthService {
         self.session_service.delete_session(&session_id).await?;
         self.session_service
             .create_session(
-                &user.id,
-                &user.tenant_id,
+                &user.id.to_string(),
+                &user.tenant_id.to_string(),
                 &refresh_token,
                 session.device_info,
                 session.ip_address,
@@ -866,16 +868,30 @@ impl AuthService {
     /// 将用户模型转换为用户信息
     fn user_to_info(&self, user: &UserModel) -> UserInfo {
         UserInfo {
-            id: user.id.clone(),
+            id: user.id.to_string(),
             email: user.email.clone(),
             name: user.name.clone(),
             role: format!("{:?}", user.role).to_lowercase(),
-            tenant_id: user.tenant_id.clone(),
+            tenant_id: user.tenant_id.to_string(),
             avatar_url: user.avatar_url.clone(),
             status: format!("{:?}", user.status).to_lowercase(),
             last_login_at: user.last_login_at,
             created_at: user.created_at,
         }
+    }
+
+    // ============================================================================
+    // 用户资料更新
+    // ============================================================================
+
+    /// 更新用户名字
+    pub async fn update_user_name(&self, user_id: &str, name: &str) -> AppResult<()> {
+        self.user_repo.update_name(user_id, name).await
+    }
+
+    /// 更新用户偏好设置
+    pub async fn update_user_preferences(&self, user_id: &str, preferences: serde_json::Value) -> AppResult<()> {
+        self.user_repo.update_preferences(user_id, preferences).await
     }
 }
 
@@ -907,9 +923,11 @@ mod tests {
     #[test]
     fn test_jwt_generation() {
         let service = JwtService::new("test-secret".to_string());
+        let user_id = Uuid::new_v4();
+        let tenant_id = Uuid::new_v4();
         let user = UserModel {
-            id: "user-1".to_string(),
-            tenant_id: "tenant-1".to_string(),
+            id: user_id,
+            tenant_id,
             email: "test@example.com".to_string(),
             password_hash: None,
             name: "Test User".to_string(),
@@ -928,8 +946,8 @@ mod tests {
             .unwrap();
         let claims = service.verify_token(&token).unwrap();
 
-        assert_eq!(claims.sub, "user-1");
-        assert_eq!(claims.tenant_id, "tenant-1");
+        assert_eq!(claims.sub, user_id.to_string());
+        assert_eq!(claims.tenant_id, tenant_id.to_string());
         assert_eq!(claims.role, "developer");
     }
 }

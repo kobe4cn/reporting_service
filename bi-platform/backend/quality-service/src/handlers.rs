@@ -228,38 +228,38 @@ pub fn create_router(state: AppState) -> Router {
         // 规则管理
         .route("/api/v1/rules", get(list_rules).post(create_rule))
         .route(
-            "/api/v1/rules/:id",
+            "/api/v1/rules/{id}",
             get(get_rule).put(update_rule).delete(delete_rule),
         )
-        .route("/api/v1/rules/:id/enable", post(enable_rule))
-        .route("/api/v1/rules/:id/disable", post(disable_rule))
+        .route("/api/v1/rules/{id}/enable", post(enable_rule))
+        .route("/api/v1/rules/{id}/disable", post(disable_rule))
         .route("/api/v1/rules/execute", post(execute_rules))
         .route("/api/v1/rules/validate", post(validate_rule_config))
         // 作业管理
         .route("/api/v1/jobs", get(list_jobs).post(create_job))
         .route(
-            "/api/v1/jobs/:id",
+            "/api/v1/jobs/{id}",
             get(get_job).put(update_job).delete(delete_job),
         )
-        .route("/api/v1/jobs/:id/run", post(run_job))
-        .route("/api/v1/jobs/:id/enable", post(enable_job))
-        .route("/api/v1/jobs/:id/disable", post(disable_job))
+        .route("/api/v1/jobs/{id}/run", post(run_job))
+        .route("/api/v1/jobs/{id}/enable", post(enable_job))
+        .route("/api/v1/jobs/{id}/disable", post(disable_job))
         // 问题管理
         .route("/api/v1/issues", get(list_issues).post(create_issue))
         .route(
-            "/api/v1/issues/:id",
+            "/api/v1/issues/{id}",
             get(get_issue).put(update_issue).delete(delete_issue),
         )
-        .route("/api/v1/issues/:id/acknowledge", post(acknowledge_issue))
-        .route("/api/v1/issues/:id/resolve", post(resolve_issue))
-        .route("/api/v1/issues/:id/reopen", post(reopen_issue))
+        .route("/api/v1/issues/{id}/acknowledge", post(acknowledge_issue))
+        .route("/api/v1/issues/{id}/resolve", post(resolve_issue))
+        .route("/api/v1/issues/{id}/reopen", post(reopen_issue))
         // 评分管理
         .route("/api/v1/scores", get(list_scores))
-        .route("/api/v1/scores/:id", get(get_score))
+        .route("/api/v1/scores/{id}", get(get_score))
         .route("/api/v1/scores/calculate", post(calculate_score))
         // 数据剖析
         .route("/api/v1/profiles", get(list_profiles))
-        .route("/api/v1/profiles/:id", get(get_profile))
+        .route("/api/v1/profiles/{id}", get(get_profile))
         .route("/api/v1/profiles/analyze", post(profile_data))
         // 报告
         .route("/api/v1/reports/generate", post(generate_report))

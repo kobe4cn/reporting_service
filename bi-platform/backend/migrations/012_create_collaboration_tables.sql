@@ -3,6 +3,9 @@
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
+-- 创建 collaboration schema
+CREATE SCHEMA IF NOT EXISTS collaboration;
+
 -- 协作会话表
 CREATE TABLE IF NOT EXISTS collaboration.collaboration_sessions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

@@ -9,10 +9,34 @@ license.workspace = true
 name = "api-gateway"
 path = "src/main.rs"
 
+[[bin]]
+name = "seed"
+path = "src/bin/seed.rs"
+
 [dependencies]
+# Shared libraries
 insightflow-common = { path = "../shared/common" }
 insightflow-domain = { path = "../shared/domain" }
 insightflow-infrastructure = { path = "../shared/infrastructure" }
+
+# Core services - integrated into api-gateway
+insightflow-auth-service = { path = "../auth-service" }
+insightflow-datasource-service = { path = "../datasource-service" }
+insightflow-modeling-service = { path = "../modeling-service" }
+insightflow-visualization-service = { path = "../visualization-service" }
+insightflow-report-service = { path = "../report-service" }
+insightflow-nlq-service = { path = "../nlq-service" }
+insightflow-tenant-service = { path = "../tenant-service" }
+
+# Supporting services
+insightflow-analytics-service = { path = "../analytics-service" }
+insightflow-streaming-service = { path = "../streaming-service" }
+insightflow-quality-service = { path = "../quality-service" }
+insightflow-performance-service = { path = "../performance-service" }
+insightflow-collaboration-service = { path = "../collaboration-service" }
+insightflow-embedding-service = { path = "../embedding-service" }
+insightflow-cache-service = { path = "../cache-service" }
+insightflow-query-engine = { path = "../query-engine" }
 
 # Web Framework
 axum.workspace = true
@@ -32,6 +56,13 @@ serde_json.workspace = true
 
 # Authentication
 jsonwebtoken.workspace = true
+argon2.workspace = true
+
+# Database
+sea-orm.workspace = true
+
+# Redis
+redis.workspace = true
 
 # HTTP Client for proxying
 reqwest.workspace = true
@@ -43,6 +74,7 @@ tracing.workspace = true
 thiserror.workspace = true
 anyhow.workspace = true
 dotenvy.workspace = true
+regex.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

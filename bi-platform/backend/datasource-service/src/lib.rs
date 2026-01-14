@@ -42,18 +42,19 @@ pub fn create_router() -> Router {
         // 数据源 CRUD
         .route("/datasources", get(handlers::datasource::list_datasources))
         .route("/datasources", post(handlers::datasource::create_datasource))
-        .route("/datasources/:id", get(handlers::datasource::get_datasource))
-        .route("/datasources/:id", put(handlers::datasource::update_datasource))
-        .route("/datasources/:id", delete(handlers::datasource::delete_datasource))
+        .route("/datasources/{id}", get(handlers::datasource::get_datasource))
+        .route("/datasources/{id}", put(handlers::datasource::update_datasource))
+        .route("/datasources/{id}", delete(handlers::datasource::delete_datasource))
         // 连接测试和同步
-        .route("/datasources/:id/test", post(handlers::datasource::test_connection))
-        .route("/datasources/:id/sync", post(handlers::datasource::sync_metadata))
+        .route("/datasources/{id}/test", post(handlers::datasource::test_connection))
+        .route("/datasources/{id}/sync", post(handlers::datasource::sync_metadata))
         // 元数据查询
-        .route("/datasources/:id/schemas", get(handlers::metadata::list_schemas))
-        .route("/datasources/:id/tables", get(handlers::metadata::list_tables))
-        .route("/datasources/:id/tables/:table/columns", get(handlers::metadata::get_columns))
-        .route("/datasources/:id/tables/:table/preview", get(handlers::metadata::preview_data))
+        .route("/datasources/{id}/schema", get(handlers::metadata::get_schema))  // 完整 schema（包含表和列）
+        .route("/datasources/{id}/schemas", get(handlers::metadata::list_schemas))
+        .route("/datasources/{id}/tables", get(handlers::metadata::list_tables))
+        .route("/datasources/{id}/tables/{table}/columns", get(handlers::metadata::get_columns))
+        .route("/datasources/{id}/tables/{table}/preview", get(handlers::metadata::preview_data))
         // 查询执行
-        .route("/datasources/:id/query", post(handlers::query::execute_query))
-        .route("/datasources/:id/query/validate", post(handlers::query::validate_query))
+        .route("/datasources/{id}/query", post(handlers::query::execute_query))
+        .route("/datasources/{id}/query/validate", post(handlers::query::validate_query))
 }

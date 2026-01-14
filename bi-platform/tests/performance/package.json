@@ -1,0 +1,20 @@
+{
+  "name": "insightflow-performance-tests",
+  "version": "1.0.0",
+  "description": "InsightFlow BI 性能测试套件",
+  "scripts": {
+    "test:backend": "k6 run api-load-test.js",
+    "test:backend:report": "k6 run --out json=results/k6-results.json api-load-test.js",
+    "test:frontend": "node frontend-perf.js",
+    "test:lighthouse": "npx lhci autorun --config=lighthouse.config.js",
+    "test:all": "npm run test:backend && npm run test:frontend"
+  },
+  "devDependencies": {
+    "@lhci/cli": "^0.13.0",
+    "lighthouse": "^11.0.0",
+    "puppeteer": "^21.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

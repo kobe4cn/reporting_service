@@ -20,12 +20,15 @@ use axum::{
     routing::{any, get},
     Json, Router,
 };
+use insightflow_auth_service::{AuthService, SeaOrmUserRepository};
 use insightflow_common::{
     config::AppConfig,
     telemetry::{init_telemetry, shutdown_telemetry},
 };
+use sea_orm::{Database, DatabaseConnection};
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::RwLock;
 use tower::ServiceBuilder;
 use tower_http::{
     compression::CompressionLayer,
@@ -36,15 +39,23 @@ use tower_http::{
 use tracing::{error, info, warn};
 
 mod auth;
+pub mod dashboard;
+pub mod dataset;
+pub mod datasource;
 mod error;
+pub mod etl;
 #[path = "middleware/mod.rs"]
 mod app_middleware;
+pub mod nlq;
 mod proxy;
+pub mod rbac;
+pub mod report;
 mod routes;
 
 use app_middleware::{RateLimitConfig, RateLimitState};
 use auth::decode_token;
 use proxy::{RouteMapper, ServiceRegistry};
+use rbac::{RbacService, repository::RbacRepository};
 
 /// 应用状态
 #[derive(Clone)]
@@ -52,6 +63,9 @@ pub struct AppState {
     pub config: Arc<AppConfig>,
     pub service_registry: Arc<ServiceRegistry>,
     pub rate_limiter: Arc<RateLimitState>,
+    pub db: Arc<DatabaseConnection>,
+    pub auth_service: Arc<RwLock<AuthService>>,
+    pub rbac_service: Arc<RbacService>,
 }
 
 #[tokio::main]
@@ -69,6 +83,23 @@ async fn main() -> anyhow::Result<()> {
         "Starting InsightFlow API Gateway"
     );
 
+    // 初始化数据库连接
+    info!("Connecting to database...");
+    let db = Database::connect(&config.database.url).await?;
+    let db = Arc::new(db);
+    info!("Database connected successfully");
+
+    // 初始化 Redis 连接
+    info!("Connecting to Redis...");
+    let redis_client = redis::Client::open(config.redis.url.as_str())?;
+    let redis_conn = redis_client.get_multiplexed_async_connection().await?;
+    info!("Redis connected successfully");
+
+    // 创建认证服务
+    let user_repo = Arc::new(SeaOrmUserRepository::new(db.clone()));
+    let auth_service = AuthService::new(user_repo, redis_conn);
+    let auth_service = Arc::new(RwLock::new(auth_service));
+
     // 创建服务注册表
     let service_registry = ServiceRegistry::with_defaults();
 
@@ -78,11 +109,19 @@ async fn main() -> anyhow::Result<()> {
         burst_size: 100,
     });
 
+    // 创建 RBAC 服务
+    let rbac_repository = Arc::new(RbacRepository::new(db.clone()));
+    let rbac_service = Arc::new(RbacService::new(rbac_repository));
+    info!("RBAC service initialized");
+
     // 构建应用状态
     let state = AppState {
         config: Arc::new(config.clone()),
         service_registry: Arc::new(service_registry),
         rate_limiter: Arc::new(rate_limiter),
+        db,
+        auth_service,
+        rbac_service,
     };
 
     // 构建路由
@@ -160,6 +199,10 @@ fn build_router(state: AppState, config: &AppConfig) -> Router {
         .nest("/collaboration", routes::collaboration_routes())
         .nest("/analytics", routes::analytics_routes())
         .nest("/query", routes::query_routes())
+        .nest("/roles", routes::roles_routes())
+        .nest("/permissions", routes::permissions_routes())
+        .nest("/users", routes::users_routes())
+        .nest("/etl", routes::etl_routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth_middleware,
@@ -176,7 +219,7 @@ fn build_router(state: AppState, config: &AppConfig) -> Router {
 
     // 通配代理路由 - 处理未明确定义的路由
     let proxy_route = Router::new()
-        .route("/*path", any(proxy_handler));
+        .route("/{*path}", any(proxy_handler));
 
     // 组合所有路由
     Router::new()

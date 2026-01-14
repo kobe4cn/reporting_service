@@ -3,18 +3,18 @@
 //! 处理仪表板和图表的 CRUD 操作
 
 use axum::{
+    Json,
     extract::{Path, Query, State},
     http::StatusCode,
     response::IntoResponse,
-    Json,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 use crate::charts::{ChartConfig, ChartType};
 use crate::dashboards::{
-    Dashboard, DashboardLayout, DashboardSettings, DashboardTheme,
-    GlobalFilter, Widget, WidgetPosition,
+    Dashboard, DashboardLayout, DashboardSettings, DashboardTheme, GlobalFilter, Widget,
+    WidgetPosition,
 };
 use crate::services::VisualizationService;
 
@@ -43,15 +43,23 @@ pub async fn create_dashboard(
     let tenant_id = "default_tenant".to_string(); // TODO: 从认证上下文获取
     let user_id = "default_user".to_string();
 
-    match state.service.create_dashboard(
-        req.name,
-        req.description,
-        req.folder_id,
-        tenant_id,
-        user_id,
-    ).await {
-        Ok(dashboard) => (StatusCode::CREATED, Json(DashboardResponse::from(dashboard))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+    match state
+        .service
+        .create_dashboard(req.name, req.description, req.folder_id, tenant_id, user_id)
+        .await
+    {
+        Ok(dashboard) => (
+            StatusCode::CREATED,
+            Json(DashboardResponse::from(dashboard)),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -61,9 +69,23 @@ pub async fn get_dashboard(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     match state.service.get_dashboard(&id).await {
-        Ok(Some(dashboard)) => (StatusCode::OK, Json(DashboardResponse::from(dashboard))).into_response(),
-        Ok(None) => (StatusCode::NOT_FOUND, Json(ErrorResponse { error: "仪表板不存在".to_string() })).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Ok(Some(dashboard)) => {
+            (StatusCode::OK, Json(DashboardResponse::from(dashboard))).into_response()
+        }
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse {
+                error: "仪表板不存在".to_string(),
+            }),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -85,13 +107,17 @@ pub async fn list_dashboards(
     let page = query.page.unwrap_or(1);
     let page_size = query.page_size.unwrap_or(20);
 
-    match state.service.list_dashboards(
-        &tenant_id,
-        query.folder_id.as_deref(),
-        query.search.as_deref(),
-        page,
-        page_size,
-    ).await {
+    match state
+        .service
+        .list_dashboards(
+            &tenant_id,
+            query.folder_id.as_deref(),
+            query.search.as_deref(),
+            page,
+            page_size,
+        )
+        .await
+    {
         Ok((dashboards, total)) => {
             let response = ListDashboardsResponse {
                 dashboards: dashboards.into_iter().map(DashboardSummary::from).collect(),
@@ -101,7 +127,13 @@ pub async fn list_dashboards(
             };
             (StatusCode::OK, Json(response)).into_response()
         }
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -122,17 +154,27 @@ pub async fn update_dashboard(
     Path(id): Path<String>,
     Json(req): Json<UpdateDashboardRequest>,
 ) -> impl IntoResponse {
-    match state.service.update_dashboard(
-        &id,
-        req.name,
-        req.description,
-        req.folder_id,
-        req.layout,
-        req.theme,
-        req.settings,
-    ).await {
+    match state
+        .service
+        .update_dashboard(
+            &id,
+            req.name,
+            req.description,
+            req.folder_id,
+            req.layout,
+            req.theme,
+            req.settings,
+        )
+        .await
+    {
         Ok(dashboard) => (StatusCode::OK, Json(DashboardResponse::from(dashboard))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -143,8 +185,20 @@ pub async fn delete_dashboard(
 ) -> impl IntoResponse {
     match state.service.delete_dashboard(&id).await {
         Ok(true) => StatusCode::NO_CONTENT.into_response(),
-        Ok(false) => (StatusCode::NOT_FOUND, Json(ErrorResponse { error: "仪表板不存在".to_string() })).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Ok(false) => (
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse {
+                error: "仪表板不存在".to_string(),
+            }),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -156,8 +210,18 @@ pub async fn duplicate_dashboard(
     let user_id = "default_user".to_string();
 
     match state.service.duplicate_dashboard(&id, &user_id).await {
-        Ok(dashboard) => (StatusCode::CREATED, Json(DashboardResponse::from(dashboard))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Ok(dashboard) => (
+            StatusCode::CREATED,
+            Json(DashboardResponse::from(dashboard)),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -168,7 +232,13 @@ pub async fn publish_dashboard(
 ) -> impl IntoResponse {
     match state.service.publish_dashboard(&id).await {
         Ok(dashboard) => (StatusCode::OK, Json(DashboardResponse::from(dashboard))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -209,16 +279,26 @@ pub async fn add_widget(
     Path(dashboard_id): Path<String>,
     Json(req): Json<AddWidgetRequest>,
 ) -> impl IntoResponse {
-    match state.service.add_widget(
-        &dashboard_id,
-        req.name,
-        req.widget_type,
-        req.position,
-        req.chart_type,
-        req.chart_config,
-    ).await {
+    match state
+        .service
+        .add_widget(
+            &dashboard_id,
+            req.name,
+            req.widget_type,
+            req.position,
+            req.chart_type,
+            req.chart_config,
+        )
+        .await
+    {
         Ok(widget) => (StatusCode::CREATED, Json(WidgetResponse::from(widget))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -236,15 +316,25 @@ pub async fn update_widget(
     Path((dashboard_id, widget_id)): Path<(String, String)>,
     Json(req): Json<UpdateWidgetRequest>,
 ) -> impl IntoResponse {
-    match state.service.update_widget(
-        &dashboard_id,
-        &widget_id,
-        req.name,
-        req.position,
-        req.chart_config,
-    ).await {
+    match state
+        .service
+        .update_widget(
+            &dashboard_id,
+            &widget_id,
+            req.name,
+            req.position,
+            req.chart_config,
+        )
+        .await
+    {
         Ok(widget) => (StatusCode::OK, Json(WidgetResponse::from(widget))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -255,8 +345,20 @@ pub async fn delete_widget(
 ) -> impl IntoResponse {
     match state.service.delete_widget(&dashboard_id, &widget_id).await {
         Ok(true) => StatusCode::NO_CONTENT.into_response(),
-        Ok(false) => (StatusCode::NOT_FOUND, Json(ErrorResponse { error: "组件不存在".to_string() })).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Ok(false) => (
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse {
+                error: "组件不存在".to_string(),
+            }),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -279,9 +381,19 @@ pub async fn batch_update_positions(
     Path(dashboard_id): Path<String>,
     Json(req): Json<BatchUpdatePositionsRequest>,
 ) -> impl IntoResponse {
-    match state.service.batch_update_positions(&dashboard_id, req.updates).await {
+    match state
+        .service
+        .batch_update_positions(&dashboard_id, req.updates)
+        .await
+    {
         Ok(_) => StatusCode::OK.into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -305,16 +417,26 @@ pub async fn add_global_filter(
     Path(dashboard_id): Path<String>,
     Json(req): Json<AddGlobalFilterRequest>,
 ) -> impl IntoResponse {
-    match state.service.add_global_filter(
-        &dashboard_id,
-        req.name,
-        req.field_id,
-        req.filter_type,
-        req.default_value,
-        req.target_widgets,
-    ).await {
+    match state
+        .service
+        .add_global_filter(
+            &dashboard_id,
+            req.name,
+            req.field_id,
+            req.filter_type,
+            req.default_value,
+            req.target_widgets,
+        )
+        .await
+    {
         Ok(filter) => (StatusCode::CREATED, Json(filter)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -323,10 +445,26 @@ pub async fn delete_global_filter(
     State(state): State<Arc<AppState>>,
     Path((dashboard_id, filter_id)): Path<(String, String)>,
 ) -> impl IntoResponse {
-    match state.service.delete_global_filter(&dashboard_id, &filter_id).await {
+    match state
+        .service
+        .delete_global_filter(&dashboard_id, &filter_id)
+        .await
+    {
         Ok(true) => StatusCode::NO_CONTENT.into_response(),
-        Ok(false) => (StatusCode::NOT_FOUND, Json(ErrorResponse { error: "筛选器不存在".to_string() })).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Ok(false) => (
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse {
+                error: "筛选器不存在".to_string(),
+            }),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -448,9 +586,7 @@ pub async fn get_chart_types() -> impl IntoResponse {
 }
 
 /// 获取图表默认配置
-pub async fn get_chart_default_config(
-    Path(chart_type): Path<String>,
-) -> impl IntoResponse {
+pub async fn get_chart_default_config(Path(chart_type): Path<String>) -> impl IntoResponse {
     let chart_type = match chart_type.as_str() {
         "line" => ChartType::Line,
         "bar" => ChartType::Bar,
@@ -468,7 +604,15 @@ pub async fn get_chart_default_config(
         "treemap" => ChartType::Treemap,
         "sankey" => ChartType::Sankey,
         "combo" => ChartType::Combo,
-        _ => return (StatusCode::NOT_FOUND, Json(ErrorResponse { error: "未知的图表类型".to_string() })).into_response(),
+        _ => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse {
+                    error: "未知的图表类型".to_string(),
+                }),
+            )
+                .into_response();
+        }
     };
 
     let config = chart_type.default_config();
@@ -485,17 +629,29 @@ pub async fn get_themes() -> impl IntoResponse {
         ThemeInfo {
             id: "default".to_string(),
             name: "默认".to_string(),
-            preview_colors: vec!["#5470c6".to_string(), "#91cc75".to_string(), "#fac858".to_string()],
+            preview_colors: vec![
+                "#5470c6".to_string(),
+                "#91cc75".to_string(),
+                "#fac858".to_string(),
+            ],
         },
         ThemeInfo {
             id: "dark".to_string(),
             name: "深色".to_string(),
-            preview_colors: vec!["#4fc3f7".to_string(), "#81c784".to_string(), "#fff176".to_string()],
+            preview_colors: vec![
+                "#4fc3f7".to_string(),
+                "#81c784".to_string(),
+                "#fff176".to_string(),
+            ],
         },
         ThemeInfo {
             id: "corporate".to_string(),
             name: "企业蓝".to_string(),
-            preview_colors: vec!["#0073bb".to_string(), "#2ea3f2".to_string(), "#5fc3e4".to_string()],
+            preview_colors: vec![
+                "#0073bb".to_string(),
+                "#2ea3f2".to_string(),
+                "#5fc3e4".to_string(),
+            ],
         },
     ];
 
@@ -512,17 +668,25 @@ pub async fn export_dashboard_pdf(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     match state.service.export_to_pdf(&id).await {
-        Ok(pdf_bytes) => {
-            (
-                StatusCode::OK,
-                [
-                    ("Content-Type", "application/pdf"),
-                    ("Content-Disposition", "attachment; filename=\"dashboard.pdf\""),
-                ],
-                pdf_bytes,
-            ).into_response()
-        }
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Ok(pdf_bytes) => (
+            StatusCode::OK,
+            [
+                ("Content-Type", "application/pdf"),
+                (
+                    "Content-Disposition",
+                    "attachment; filename=\"dashboard.pdf\"",
+                ),
+            ],
+            pdf_bytes,
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -544,12 +708,22 @@ pub async fn export_dashboard_image(
                 StatusCode::OK,
                 [
                     ("Content-Type", content_type),
-                    ("Content-Disposition", &format!("attachment; filename=\"dashboard.{}\"", format)),
+                    (
+                        "Content-Disposition",
+                        &format!("attachment; filename=\"dashboard.{}\"", format),
+                    ),
                 ],
                 image_bytes,
-            ).into_response()
+            )
+                .into_response()
         }
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse { error: e.to_string() })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: e.to_string(),
+            }),
+        )
+            .into_response(),
     }
 }
 
@@ -697,8 +871,8 @@ pub struct ThemeInfo {
 // ============================================================================
 
 use axum::{
-    routing::{get, post, put, delete},
     Router,
+    routing::{delete, get, post, put},
 };
 
 /// 创建可视化服务路由
@@ -707,24 +881,42 @@ pub fn create_router(state: Arc<AppState>) -> Router {
         // 仪表板路由
         .route("/dashboards", post(create_dashboard))
         .route("/dashboards", get(list_dashboards))
-        .route("/dashboards/:id", get(get_dashboard))
-        .route("/dashboards/:id", put(update_dashboard))
-        .route("/dashboards/:id", delete(delete_dashboard))
-        .route("/dashboards/:id/duplicate", post(duplicate_dashboard))
-        .route("/dashboards/:id/publish", post(publish_dashboard))
-        .route("/dashboards/:id/export/pdf", get(export_dashboard_pdf))
-        .route("/dashboards/:id/export/image", get(export_dashboard_image))
+        .route("/dashboards/{id}", get(get_dashboard))
+        .route("/dashboards/{id}", put(update_dashboard))
+        .route("/dashboards/{id}", delete(delete_dashboard))
+        .route("/dashboards/{id}/duplicate", post(duplicate_dashboard))
+        .route("/dashboards/{id}/publish", post(publish_dashboard))
+        .route("/dashboards/{id}/export/pdf", get(export_dashboard_pdf))
+        .route("/dashboards/{id}/export/image", get(export_dashboard_image))
         // 组件路由
-        .route("/dashboards/:dashboard_id/widgets", post(add_widget))
-        .route("/dashboards/:dashboard_id/widgets/:widget_id", put(update_widget))
-        .route("/dashboards/:dashboard_id/widgets/:widget_id", delete(delete_widget))
-        .route("/dashboards/:dashboard_id/widgets/positions", put(batch_update_positions))
+        .route("/dashboards/{dashboard_id}/widgets", post(add_widget))
+        .route(
+            "/dashboards/{dashboard_id}/widgets/{widget_id}",
+            put(update_widget),
+        )
+        .route(
+            "/dashboards/{dashboard_id}/widgets/{widget_id}",
+            delete(delete_widget),
+        )
+        .route(
+            "/dashboards/{dashboard_id}/widgets/positions",
+            put(batch_update_positions),
+        )
         // 全局筛选器路由
-        .route("/dashboards/:dashboard_id/filters", post(add_global_filter))
-        .route("/dashboards/:dashboard_id/filters/:filter_id", delete(delete_global_filter))
+        .route(
+            "/dashboards/{dashboard_id}/filters",
+            post(add_global_filter),
+        )
+        .route(
+            "/dashboards/{dashboard_id}/filters/{filter_id}",
+            delete(delete_global_filter),
+        )
         // 图表类型路由
         .route("/chart-types", get(get_chart_types))
-        .route("/chart-types/:chart_type/config", get(get_chart_default_config))
+        .route(
+            "/chart-types/:chart_type/config",
+            get(get_chart_default_config),
+        )
         // 主题路由
         .route("/themes", get(get_themes))
         .with_state(state)

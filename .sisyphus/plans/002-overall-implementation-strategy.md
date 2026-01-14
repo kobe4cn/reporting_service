@@ -462,6 +462,117 @@ Project Manager
 - ✅ 测试覆盖率≥70%
 
 **详细规划**：见 `005-phase2-advanced-features.md`
+ 
+---
+
+## ✅ 已完成的额外核心功能
+
+### Phase 4: ETL 可视化设计器 ✅ **已完成**（2026-01-12）
+
+**目标**：提供企业级 ETL 流程设计和执行能力
+
+**已完成工作**：
+1. **前端组件**：
+   - ETLCanvas.tsx：完整的拖拽画布（1236 行）
+     - 节点拖放、连接线绘制（贝塞尔曲线）
+     - 缩放平移、网格背景
+     - 键盘快捷键支持
+   - ETLConfigPanel.tsx：完整的节点配置面板（1700+ 行）
+     - 14 种节点类型的配置表单
+     - 完整的验证逻辑
+   - ETLNode.tsx：节点组件
+   - ETLPalette.tsx：节点调色板（按类型分组）
+
+2. **后端服务**（etl-service）：
+   - execution.rs：ETL 执行引擎核心
+     - 流程验证和拓扑排序
+     - 循环依赖检测（DFS）
+     - 节点执行框架（所有 14 种节点类型）
+     - 执行状态管理和取消机制
+   - handlers.rs：API 处理器（CRUD、执行、取消）
+   - models.rs：数据模型
+   - services.rs：业务逻辑服务
+
+3. **节点类型**：已完整实现 14 种节点
+   - 数据源：database, file, api, stream, dataset
+   - 转换：transform（字段转换）
+   - 过滤：filter（条件过滤）
+   - 聚合：aggregate（分组聚合）
+   - 联接：join（多表联接）
+   - 合并：union（多流合并）
+   - 排序：sort（数据排序）
+   - 去重：deduplicate（键去重）
+   - 查找：lookup（维表查找）
+   - 表达式：expression（计算字段）
+   - 脚本：script（SQL/Python）
+   - 分支：split（条件分流）
+   - 目标：destination（数据输出）
+
+4. **类型系统**：
+   - 完整的 TypeScript 类型定义（etl.ts）
+   - Rust 数据模型
+   - 节点配置接口（每种节点类型专用配置）
+   - 执行状态和错误处理
+
+**验收标准**：
+- ✅ 前端画布可拖拽节点和创建连线
+- ✅ 所有 14 种节点类型有配置表单
+- ✅ 后端支持 ETL 流程 CRUD 和执行
+- ✅ 支持流程验证和拓扑排序
+- ✅ 支持循环依赖检测
+- ✅ 支持执行状态管理
+
+---
+
+### Phase 12: 业务术语库 ✅ **已完成**（2026-01-12）
+
+**目标**：提供业务指标、维度、同义词的管理，用于 NLQ 语义增强
+
+**已完成工作**：
+1. **服务层**（glossary.rs）：
+   - GlossaryService：完整的 CRUD 服务
+   - 术语创建、更新、删除（软删除）
+   - 术语搜索（关键词、类型、标签过滤）
+   - 批量导入（CSV 格式）
+   - 导出为 CSV
+   - 术语验证
+   - 统计信息生成
+
+2. **数据模型**：
+   - BusinessTerm：业务术语实体
+   - TermType：三种类型（指标、维度、计算字段）
+   - CreateTermRequest/UpdateTermRequest
+   - BulkImportRequest/BulkImportResult
+   - GlossaryStatistics
+
+3. **API 处理器**（glossary_handlers.rs）：
+   - 创建术语：POST /glossary/terms
+   - 获取列表：GET /glossary/terms
+   - 获取单个：GET /glossary/terms/:id
+   - 更新术语：PUT /glossary/terms/:id
+   - 删除术语：DELETE /glossary/terms/:id
+   - 批量导入：POST /glossary/terms/import
+   - 导出为 CSV：GET /glossary/terms/export
+   - 搜索术语：POST /glossary/terms/search
+   - 获取统计：GET /glossary/stats
+
+4. **NLQ 集成**：
+   - 已将术语库路由集成到 NLQ Service
+   - 支持术语同义词映射
+   - 为 NLQ 提供语义上下文
+
+5. **业务逻辑**：
+   - 同义词管理（每个术语可定义多个同义词）
+   - CSV 导入导出（批量操作）
+   - 术语搜索（多条件过滤）
+   - 类型分类（指标、维度、计算字段）
+
+**验收标准**：
+- ✅ 支持术语的 CRUD 操作
+- ✅ 支持同义词管理
+- ✅ 支持批量导入导出
+- ✅ 集成到 NLQ Service
+- ✅ 提供搜索和统计功能
 
 ---
 

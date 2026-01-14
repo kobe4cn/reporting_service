@@ -66,22 +66,26 @@ interface ERDiagramEditorProps {
   onTableSelect?: (tableId: string | null) => void;
   /** 字段选中回调 */
   onFieldSelect?: (tableId: string, fieldId: string) => void;
+  /** 表位置（从父组件传入，实现 tab 切换后位置保持） */
+  tablePositions?: Map<string, LayoutPosition>;
+  /** 表位置变更回调 */
+  onPositionsChange?: (positions: Map<string, LayoutPosition>) => void;
 }
 
-interface LayoutPosition {
+export interface LayoutPosition {
   x: number;
   y: number;
 }
 
 // ============================================================================
-// 节点和边类型注册
+// 节点和边类型注册（在模块级别定义，确保引用稳定）
 // ============================================================================
 
-const nodeTypes: NodeTypes = {
+const NODE_TYPES: NodeTypes = {
   tableNode: TableNode,
 };
 
-const edgeTypes: EdgeTypes = {
+const EDGE_TYPES: EdgeTypes = {
   relationshipEdge: RelationshipEdge,
 };
 
@@ -91,71 +95,94 @@ const edgeTypes: EdgeTypes = {
 
 const calculateAutoLayout = (
   tables: TableConfig[],
-  relationships: RelationshipConfig[]
+  relationships: RelationshipConfig[],
+  existingPositions?: Map<string, LayoutPosition>
 ): Map<string, LayoutPosition> => {
   const positions = new Map<string, LayoutPosition>();
-  const visited = new Set<string>();
-  const tableWidth = 250;
-  const tableHeight = 200;
-  const horizontalGap = 100;
-  const verticalGap = 80;
+  const tableWidth = 280;
+  const tableHeight = 220;
+  const horizontalGap = 120;
+  const verticalGap = 100;
 
-  // 构建邻接表
-  const adjacency = new Map<string, Set<string>>();
-  tables.forEach((t) => adjacency.set(t.id, new Set()));
-
-  relationships.forEach((rel) => {
-    const fromTable = tables.find((t) => t.fields.some((f) => f.id === rel.fromField))?.id;
-    const toTable = tables.find((t) => t.fields.some((f) => f.id === rel.toField))?.id;
-    if (fromTable && toTable) {
-      adjacency.get(fromTable)?.add(toTable);
-      adjacency.get(toTable)?.add(fromTable);
-    }
-  });
-
-  // BFS 布局
-  const queue: Array<{ id: string; level: number; index: number }> = [];
-  let currentLevel = 0;
-  let currentIndex = 0;
-
-  // 从连接最多的表开始
-  const sortedTables = [...tables].sort((a, b) => {
-    const aConnections = adjacency.get(a.id)?.size || 0;
-    const bConnections = adjacency.get(b.id)?.size || 0;
-    return bConnections - aConnections;
-  });
-
-  if (sortedTables.length > 0) {
-    queue.push({ id: sortedTables[0].id, level: 0, index: 0 });
-    visited.add(sortedTables[0].id);
+  // 如果没有表，直接返回空
+  if (tables.length === 0) {
+    return positions;
   }
 
-  // 添加未连接的表
-  sortedTables.forEach((t) => {
-    if (!visited.has(t.id)) {
-      queue.push({ id: t.id, level: currentLevel, index: currentIndex++ });
-      visited.add(t.id);
-    }
-  });
+  // 如果有关系，使用基于关系的智能布局
+  if (relationships.length > 0) {
+    const visited = new Set<string>();
+    const adjacency = new Map<string, Set<string>>();
+    tables.forEach((t) => adjacency.set(t.id, new Set()));
 
-  const levelCounts = new Map<number, number>();
-
-  while (queue.length > 0) {
-    const { id, level, index } = queue.shift()!;
-    const levelCount = levelCounts.get(level) || 0;
-    levelCounts.set(level, levelCount + 1);
-
-    positions.set(id, {
-      x: level * (tableWidth + horizontalGap),
-      y: levelCount * (tableHeight + verticalGap),
+    relationships.forEach((rel) => {
+      const fromTable = tables.find((t) => t.id === rel.fromTable || t.fields.some((f) => f.id === rel.fromField))?.id;
+      const toTable = tables.find((t) => t.id === rel.toTable || t.fields.some((f) => f.id === rel.toField))?.id;
+      if (fromTable && toTable && fromTable !== toTable) {
+        adjacency.get(fromTable)?.add(toTable);
+        adjacency.get(toTable)?.add(fromTable);
+      }
     });
 
-    const neighbors = adjacency.get(id) || new Set();
-    neighbors.forEach((neighborId) => {
-      if (!visited.has(neighborId)) {
-        visited.add(neighborId);
-        queue.push({ id: neighborId, level: level + 1, index: 0 });
+    // BFS 布局
+    const queue: Array<{ id: string; level: number }> = [];
+    const levelCounts = new Map<number, number>();
+
+    // 从连接最多的表开始
+    const sortedTables = [...tables].sort((a, b) => {
+      const aConnections = adjacency.get(a.id)?.size || 0;
+      const bConnections = adjacency.get(b.id)?.size || 0;
+      return bConnections - aConnections;
+    });
+
+    if (sortedTables.length > 0) {
+      queue.push({ id: sortedTables[0].id, level: 0 });
+      visited.add(sortedTables[0].id);
+    }
+
+    while (queue.length > 0) {
+      const { id, level } = queue.shift()!;
+      const levelCount = levelCounts.get(level) || 0;
+      levelCounts.set(level, levelCount + 1);
+
+      positions.set(id, {
+        x: level * (tableWidth + horizontalGap) + 50,
+        y: levelCount * (tableHeight + verticalGap) + 50,
+      });
+
+      const neighbors = adjacency.get(id) || new Set();
+      neighbors.forEach((neighborId) => {
+        if (!visited.has(neighborId)) {
+          visited.add(neighborId);
+          queue.push({ id: neighborId, level: level + 1 });
+        }
+      });
+    }
+
+    // 处理未连接的表（放在最后一列的下方，使用网格布局）
+    let orphanIndex = 0;
+    const maxLevel = Math.max(...Array.from(levelCounts.keys()), 0);
+    tables.forEach((t) => {
+      if (!visited.has(t.id)) {
+        const col = orphanIndex % 3;
+        const row = Math.floor(orphanIndex / 3);
+        positions.set(t.id, {
+          x: (maxLevel + 1 + col) * (tableWidth + horizontalGap) + 50,
+          y: row * (tableHeight + verticalGap) + 50,
+        });
+        orphanIndex++;
       }
+    });
+  } else {
+    // 没有关系时，使用网格布局（每行最多 3 个表）
+    const columnsPerRow = Math.min(3, Math.ceil(Math.sqrt(tables.length)));
+    tables.forEach((table, index) => {
+      const col = index % columnsPerRow;
+      const row = Math.floor(index / columnsPerRow);
+      positions.set(table.id, {
+        x: col * (tableWidth + horizontalGap) + 50,
+        y: row * (tableHeight + verticalGap) + 50,
+      });
     });
   }
 
@@ -245,15 +272,89 @@ const ERDiagramEditorInner: React.FC<ERDiagramEditorProps> = ({
   onChange,
   onTableSelect,
   onFieldSelect,
+  tablePositions,
+  onPositionsChange,
 }) => {
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const { fitView } = useReactFlow();
 
   // 状态
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
-  const [positions, setPositions] = useState<Map<string, LayoutPosition>>(() =>
-    calculateAutoLayout(schemaConfig.tables, schemaConfig.relationships)
+
+  // 使用 ref 保存回调的最新引用，避免 useEffect 依赖问题
+  const onPositionsChangeRef = useRef(onPositionsChange);
+  // 使用 useEffect 更新 ref，避免在渲染期间产生副作用
+  useEffect(() => {
+    onPositionsChangeRef.current = onPositionsChange;
+  }, [onPositionsChange]);
+
+  // 计算当前表的 ID 列表（用于检测表是否真正变化）
+  const currentTableIds = useMemo(() =>
+    schemaConfig.tables.map(t => t.id).sort().join(','),
+    [schemaConfig.tables]
   );
+
+  // 初始化位置：优先使用父组件传入的位置，否则计算新布局
+  const [positions, setPositions] = useState<Map<string, LayoutPosition>>(() => {
+    if (tablePositions && tablePositions.size > 0) {
+      return new Map(tablePositions);
+    }
+    return calculateAutoLayout(schemaConfig.tables, schemaConfig.relationships);
+  });
+
+  // 使用 ref 保存最新的 positions，供 effect 使用
+  const positionsRef = useRef(positions);
+  useEffect(() => {
+    positionsRef.current = positions;
+  }, [positions]);
+
+  // 跟踪上一次的表 ID 列表
+  const prevTableIdsRef = useRef<string>(currentTableIds);
+
+  // 当表列表变化时，智能更新位置（保留已有位置，只为新表计算位置）
+  useEffect(() => {
+    if (currentTableIds !== prevTableIdsRef.current) {
+      const currentPositions = positionsRef.current;
+      const newPositions = new Map(currentPositions);
+      const existingIds = new Set(newPositions.keys());
+      const currentIds = new Set(schemaConfig.tables.map(t => t.id));
+
+      // 移除已删除的表的位置
+      existingIds.forEach(id => {
+        if (!currentIds.has(id)) {
+          newPositions.delete(id);
+        }
+      });
+
+      // 为新增的表计算位置
+      const newTables = schemaConfig.tables.filter(t => !existingIds.has(t.id));
+      if (newTables.length > 0) {
+        // 计算新表的布局（从现有位置的右下方开始）
+        let maxX = 50, maxY = 50;
+        newPositions.forEach(pos => {
+          maxX = Math.max(maxX, pos.x);
+          maxY = Math.max(maxY, pos.y);
+        });
+
+        newTables.forEach((table, index) => {
+          const col = index % 3;
+          const row = Math.floor(index / 3);
+          newPositions.set(table.id, {
+            x: maxX + 400 + col * 400,
+            y: 50 + row * 320,
+          });
+        });
+      }
+
+      prevTableIdsRef.current = currentTableIds;
+      setPositions(newPositions);
+
+      // 使用 setTimeout 避免在渲染期间更新父组件状态
+      setTimeout(() => {
+        onPositionsChangeRef.current?.(newPositions);
+      }, 0);
+    }
+  }, [currentTableIds, schemaConfig.tables]);
 
   // 关系编辑模态框
   const [showRelationshipModal, setShowRelationshipModal] = useState(false);
@@ -341,16 +442,20 @@ const ERDiagramEditorInner: React.FC<ERDiagramEditorProps> = ({
     setEdges,
   ]);
 
-  // 节点拖拽结束时保存位置
+  // 节点拖拽结束时保存位置（更新 state 并通知父组件）
   const onNodeDragStop = useCallback(
     (_: React.MouseEvent, node: Node) => {
       setPositions((prev) => {
         const next = new Map(prev);
         next.set(node.id, node.position);
+        // 使用 setTimeout 延迟通知父组件，避免在 setState 回调中直接调用导致渲染期间更新
+        setTimeout(() => {
+          onPositionsChangeRef.current?.(next);
+        }, 0);
         return next;
       });
     },
-    []
+    [] // 使用 ref 访问回调，无需依赖
   );
 
   // 创建新连接（关系）
@@ -389,7 +494,11 @@ const ERDiagramEditorInner: React.FC<ERDiagramEditorProps> = ({
       schemaConfig.relationships
     );
     setPositions(newPositions);
-    setTimeout(() => fitView({ padding: 0.1 }), 100);
+    // 使用 setTimeout 通知父组件，保持一致性
+    setTimeout(() => {
+      onPositionsChangeRef.current?.(newPositions);
+      fitView({ padding: 0.1 });
+    }, 0);
   }, [schemaConfig, fitView]);
 
   // 保存关系编辑
@@ -425,8 +534,8 @@ const ERDiagramEditorInner: React.FC<ERDiagramEditorProps> = ({
         onEdgesChange={onEdgesChange}
         onNodeDragStop={onNodeDragStop}
         onConnect={onConnect}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
+        nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
         fitView
         snapToGrid
         snapGrid={[15, 15]}
@@ -460,8 +569,8 @@ const ERDiagramEditorInner: React.FC<ERDiagramEditorProps> = ({
           </Box>
         </Panel>
 
-        {/* 图例 */}
-        <Panel position="bottom-left">
+        {/* 图例 - 放在右下角避免与 Controls 重叠 */}
+        <Panel position="bottom-right">
           <Box padding="xs">
             <Container>
               <SpaceBetween size="xxs">
@@ -554,6 +663,23 @@ const ERDiagramEditorInner: React.FC<ERDiagramEditorProps> = ({
           </FormField>
         </SpaceBetween>
       </Modal>
+
+      {/* 全局样式：确保关系编辑浮层显示在表节点之上 */}
+      <style>{`
+        /* EdgeLabelRenderer 中的元素需要更高的 z-index */
+        .react-flow__edgelabel-renderer {
+          z-index: 1000 !important;
+        }
+        /* Cloudscape Popover 容器需要最高的 z-index */
+        [data-awsui-popover-container] {
+          z-index: 9999 !important;
+        }
+        /* 确保 Popover dropdown 也在最上层 */
+        .awsui-polaris-dark-mode [data-awsui-popover-container],
+        body [data-awsui-popover-container] {
+          z-index: 9999 !important;
+        }
+      `}</style>
     </div>
   );
 };

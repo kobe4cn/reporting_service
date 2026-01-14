@@ -1,15 +1,19 @@
 /**
  * 报表相关类型定义
- * 对应后端: backend/shared/domain/src/entities/report.rs
+ * 对应后端: backend/report-service/src/models.rs
  */
 
 import type { BaseEntity, Status, Margins, ExportFormat } from './common';
 
-// 报表类型
-export type ReportType = 'paginated' | 'interactive' | 'embedded';
+// 报表类型（与后端 ReportType 枚举对应）
+export type ReportType =
+  | 'dashboard_snapshot' // 仪表板快照
+  | 'data_export'        // 数据导出
+  | 'custom'             // 自定义报表
+  | 'summary';           // 汇总报表
 
-// 报表状态
-export type ReportStatus = Status | 'running' | 'failed' | 'scheduled';
+// 报表状态（与后端 ReportStatus 枚举对应）
+export type ReportStatus = 'draft' | 'active' | 'paused' | 'archived';
 
 // 页面尺寸
 export type PageSize = 'a4' | 'a3' | 'letter' | 'legal' | 'custom';
@@ -49,21 +53,64 @@ export interface Report extends BaseEntity {
   lastRunError?: string;
 }
 
-// 报表配置
+// 报表配置（与后端 ReportConfig 对应）
 export interface ReportConfig {
-  pageSize: PageSize;
+  // 导出格式
+  format?: ExportFormat;
+  // 页面设置
+  pageSize?: PageSize;
   customPageSize?: {
     width: number;
     height: number;
     unit: 'mm' | 'in' | 'px';
   };
-  orientation: Orientation;
-  margins: Margins;
+  orientation?: Orientation;
+  margins?: Margins;
+  // 过滤器
+  filters?: ReportFilter[];
+  // 参数
+  parameters?: Record<string, unknown>;
+  // 包含的 Widget
+  includedWidgets?: string[];
+  // 时间范围
+  timeRange?: TimeRange;
+  // 页面元素
   header?: ReportSection;
   footer?: ReportSection;
-  sections: ReportSection[];
+  sections?: ReportSection[];
   pageNumbers?: PageNumberConfig;
   watermark?: WatermarkConfig;
+}
+
+// 报表过滤器
+export interface ReportFilter {
+  fieldId: string;
+  operator: FilterOperator;
+  value: unknown;
+}
+
+// 过滤器操作符
+export type FilterOperator =
+  | 'equal'
+  | 'not_equal'
+  | 'in'
+  | 'not_in'
+  | 'greater_than'
+  | 'greater_equal'
+  | 'less_than'
+  | 'less_equal'
+  | 'between'
+  | 'like'
+  | 'is_null'
+  | 'is_not_null';
+
+// 时间范围
+export interface TimeRange {
+  type: 'relative' | 'absolute';
+  start?: string;
+  end?: string;
+  relativeValue?: number;
+  relativeUnit?: 'hour' | 'day' | 'week' | 'month' | 'year';
 }
 
 // 报表区块

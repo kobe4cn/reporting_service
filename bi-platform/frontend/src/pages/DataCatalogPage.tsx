@@ -46,131 +46,6 @@ import { governanceService } from '@/services/governance.service';
 
 type ViewMode = 'browse' | 'search' | 'detail' | 'lineage';
 
-// 模拟数据资产
-const mockAssets: DataAssetSummary[] = [
-  {
-    id: '1',
-    name: 'orders',
-    displayName: '订单表',
-    type: 'table',
-    path: 'sales.orders',
-    description: '存储所有客户订单信息，包括订单号、金额、状态等',
-    classification: 'internal',
-    status: 'active',
-    tags: [
-      { id: 't1', name: '核心数据', color: '#0972d3' },
-      { id: 't2', name: '销售', color: '#037f0c' },
-    ],
-    owner: { id: 'u1', name: '张三', email: 'zhangsan@example.com', department: '数据团队' },
-    qualityScore: 92,
-    updateFrequency: 'hourly',
-    lastUpdated: new Date().toISOString(),
-    createdAt: new Date(Date.now() - 86400000 * 30).toISOString(),
-    recordCount: 1500000,
-    columnCount: 25,
-  },
-  {
-    id: '2',
-    name: 'customers',
-    displayName: '客户信息表',
-    type: 'table',
-    path: 'crm.customers',
-    description: '客户基本信息，包含姓名、联系方式、地址等个人数据',
-    classification: 'confidential',
-    status: 'active',
-    tags: [
-      { id: 't1', name: '核心数据', color: '#0972d3' },
-      { id: 't3', name: 'PII', color: '#d91515' },
-    ],
-    owner: { id: 'u2', name: '李四', email: 'lisi@example.com', department: '数据团队' },
-    qualityScore: 85,
-    updateFrequency: 'daily',
-    lastUpdated: new Date().toISOString(),
-    createdAt: new Date(Date.now() - 86400000 * 60).toISOString(),
-    recordCount: 500000,
-    columnCount: 32,
-  },
-  {
-    id: '3',
-    name: 'products',
-    displayName: '产品目录',
-    type: 'table',
-    path: 'inventory.products',
-    description: '产品信息表，包含SKU、名称、价格、库存等',
-    classification: 'internal',
-    status: 'active',
-    tags: [
-      { id: 't4', name: '库存', color: '#f59e0b' },
-    ],
-    owner: { id: 'u1', name: '张三', email: 'zhangsan@example.com', department: '数据团队' },
-    qualityScore: 78,
-    updateFrequency: 'daily',
-    lastUpdated: new Date(Date.now() - 86400000).toISOString(),
-    createdAt: new Date(Date.now() - 86400000 * 90).toISOString(),
-    recordCount: 50000,
-    columnCount: 18,
-  },
-  {
-    id: '4',
-    name: 'sales_dashboard',
-    displayName: '销售总览仪表板',
-    type: 'dashboard',
-    path: '/dashboards/sales-overview',
-    description: '展示销售核心指标的实时仪表板',
-    classification: 'internal',
-    status: 'active',
-    tags: [
-      { id: 't2', name: '销售', color: '#037f0c' },
-      { id: 't5', name: '实时', color: '#0972d3' },
-    ],
-    owner: { id: 'u3', name: '王五', email: 'wangwu@example.com', department: '分析团队' },
-    qualityScore: 95,
-    updateFrequency: 'realtime',
-    lastUpdated: new Date().toISOString(),
-    createdAt: new Date(Date.now() - 86400000 * 15).toISOString(),
-    recordCount: 0,
-    columnCount: 0,
-  },
-  {
-    id: '5',
-    name: 'monthly_report',
-    displayName: '月度销售报表',
-    type: 'report',
-    path: '/reports/monthly-sales',
-    description: '每月自动生成的销售汇总报表',
-    classification: 'internal',
-    status: 'active',
-    tags: [
-      { id: 't2', name: '销售', color: '#037f0c' },
-      { id: 't6', name: '定时', color: '#8b5cf6' },
-    ],
-    owner: { id: 'u3', name: '王五', email: 'wangwu@example.com', department: '分析团队' },
-    qualityScore: 88,
-    updateFrequency: 'monthly',
-    lastUpdated: new Date(Date.now() - 86400000 * 3).toISOString(),
-    createdAt: new Date(Date.now() - 86400000 * 120).toISOString(),
-    recordCount: 0,
-    columnCount: 0,
-  },
-];
-
-// 模拟标签
-const mockTags = [
-  { id: 't1', name: '核心数据', color: '#0972d3', description: '关键业务数据' },
-  { id: 't2', name: '销售', color: '#037f0c', description: '销售相关数据' },
-  { id: 't3', name: 'PII', color: '#d91515', description: '个人身份信息' },
-  { id: 't4', name: '库存', color: '#f59e0b', description: '库存相关数据' },
-  { id: 't5', name: '实时', color: '#0972d3', description: '实时更新' },
-  { id: 't6', name: '定时', color: '#8b5cf6', description: '定时任务' },
-];
-
-// 模拟所有者
-const mockOwners = [
-  { id: 'u1', name: '张三', email: 'zhangsan@example.com', department: '数据团队' },
-  { id: 'u2', name: '李四', email: 'lisi@example.com', department: '数据团队' },
-  { id: 'u3', name: '王五', email: 'wangwu@example.com', department: '分析团队' },
-];
-
 // 分类选项
 const CLASSIFICATION_OPTIONS: SelectProps.Option[] = [
   { value: 'public', label: '公开', description: '可公开访问' },
@@ -201,36 +76,53 @@ export default function DataCatalogPage() {
   const [editingAsset, setEditingAsset] = useState<Partial<DataAssetSummary>>({});
   const [saving, setSaving] = useState(false);
 
+  // 标签和所有者列表
+  const [tags, setTags] = useState<Array<{ id: string; name: string; color: string; description?: string }>>([]);
+  const [owners, setOwners] = useState<Array<{ id: string; name: string; email: string; department?: string }>>([]);
+
+  // 加载标签和所有者
+  useEffect(() => {
+    const loadMetadata = async () => {
+      try {
+        const tagsData = await governanceService.tags.list();
+        // tagsData 直接是数组，不是分页响应
+        setTags(Array.isArray(tagsData) ? tagsData : (tagsData as any).items || []);
+        // TODO: 实现 getOwners API 后取消此注释
+        // const ownersData = await governanceService.assets.getOwners();
+        // setOwners(ownersData || []);
+        setOwners([]);
+      } catch (err) {
+        console.error('加载元数据失败', err);
+      }
+    };
+    loadMetadata();
+  }, []);
+
   // 加载数据资产
   const loadAssets = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await governanceService.assets.search({ keyword: filterText, ...searchFilters, page, pageSize: 20 });
+      const params: any = {
+        keyword: filterText || undefined,
+        ...searchFilters,
+        page,
+        pageSize: 20,
+      };
+
+      // 应用分类筛选
+      if (selectedCategory !== 'all') {
+        params.type = selectedCategory;
+      }
+
+      const response = await governanceService.assets.search(params);
       setAssets(response.items);
       setTotal(response.total);
     } catch (err) {
       console.error('加载数据资产失败', err);
-      // 使用模拟数据
-      let filtered = [...mockAssets];
-
-      // 应用分类筛选
-      if (selectedCategory !== 'all') {
-        filtered = filtered.filter(a => a.type === selectedCategory);
-      }
-
-      // 应用搜索
-      if (filterText) {
-        const lower = filterText.toLowerCase();
-        filtered = filtered.filter(
-          a => a.name.toLowerCase().includes(lower) ||
-               a.displayName?.toLowerCase().includes(lower) ||
-               a.description?.toLowerCase().includes(lower)
-        );
-      }
-
-      setAssets(filtered);
-      setTotal(filtered.length);
+      setError(err as Error);
+      setAssets([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
@@ -311,14 +203,16 @@ export default function DataCatalogPage() {
 
   // 统计数据
   const stats = useMemo(() => {
-    const tableCount = mockAssets.filter(a => a.type === 'table').length;
-    const datasetCount = mockAssets.filter(a => a.type === 'dataset').length;
-    const dashboardCount = mockAssets.filter(a => a.type === 'dashboard').length;
-    const reportCount = mockAssets.filter(a => a.type === 'report').length;
-    const avgQuality = mockAssets.reduce((sum, a) => sum + a.qualityScore, 0) / mockAssets.length;
+    const tableCount = assets.filter(a => a.type === 'table').length;
+    const datasetCount = assets.filter(a => a.type === 'dataset').length;
+    const dashboardCount = assets.filter(a => a.type === 'dashboard').length;
+    const reportCount = assets.filter(a => a.type === 'report').length;
+    const avgQuality = assets.length > 0
+      ? assets.reduce((sum, a) => sum + (a.qualityScore || 0), 0) / assets.length
+      : 0;
 
-    return { tableCount, datasetCount, dashboardCount, reportCount, avgQuality, total: mockAssets.length };
-  }, []);
+    return { tableCount, datasetCount, dashboardCount, reportCount, avgQuality, total };
+  }, [assets, total]);
 
   // 渲染资产详情
   const renderAssetDetail = () => {
@@ -463,8 +357,8 @@ export default function DataCatalogPage() {
             setFilterText('');
             setSearchFilters({});
           }}
-          tags={mockTags}
-          owners={mockOwners}
+          tags={tags}
+          owners={owners}
           loading={loading}
         />
 

@@ -3,6 +3,9 @@
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
+-- 创建 visualization schema
+CREATE SCHEMA IF NOT EXISTS visualization;
+
 -- 看板表
 CREATE TABLE IF NOT EXISTS visualization.dashboards (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

@@ -1,0 +1,152 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e2]:
+  - banner [ref=e5]:
+    - generic [ref=e6]:
+      - link "InsightFlow Logo InsightFlow" [ref=e8] [cursor=pointer]:
+        - /url: /
+        - img "InsightFlow Logo" [ref=e9]
+        - generic [ref=e10]: InsightFlow
+      - generic [ref=e11]:
+        - button "Notifications" [ref=e14]:
+          - generic [ref=e15]:
+            - img
+        - button "Settings" [ref=e21] [cursor=pointer]:
+          - generic [ref=e22]:
+            - img
+        - button "系统管理员" [ref=e28] [cursor=pointer]:
+          - generic [ref=e29]:
+            - img
+          - generic [ref=e30]: 系统管理员
+          - generic [ref=e31]:
+            - img
+  - main [ref=e33]:
+    - navigation [ref=e34]:
+      - generic [ref=e35]:
+        - button [ref=e37] [cursor=pointer]:
+          - generic [ref=e38]:
+            - img
+        - generic [ref=e39]:
+          - heading "InsightFlow" [level=2] [ref=e40]:
+            - link "InsightFlow" [ref=e41] [cursor=pointer]:
+              - /url: /
+              - generic [ref=e42]: InsightFlow
+          - list [ref=e44]:
+            - listitem [ref=e45]:
+              - generic [ref=e46]:
+                - button "Home" [expanded] [ref=e50] [cursor=pointer]:
+                  - generic [ref=e52]:
+                    - img
+                  - generic [ref=e53]: Home
+                - group "Home" [ref=e54]:
+                  - list [ref=e55]:
+                    - listitem [ref=e56]:
+                      - link "Home" [ref=e57] [cursor=pointer]:
+                        - /url: /
+                    - listitem [ref=e58]:
+                      - link "Dashboards" [ref=e59] [cursor=pointer]:
+                        - /url: /dashboards
+                    - listitem [ref=e60]:
+                      - link "Reports" [ref=e61] [cursor=pointer]:
+                        - /url: /reports
+                    - listitem [ref=e62]:
+                      - link "Natural Language Query" [ref=e63] [cursor=pointer]:
+                        - /url: /nlq
+            - listitem [ref=e64]:
+              - generic [ref=e65]:
+                - button "Data Sources" [expanded] [ref=e69] [cursor=pointer]:
+                  - generic [ref=e71]:
+                    - img
+                  - generic [ref=e72]: Data Sources
+                - group "Data Sources" [ref=e73]:
+                  - list [ref=e74]:
+                    - listitem [ref=e75]:
+                      - link "Data Sources" [ref=e76] [cursor=pointer]:
+                        - /url: /datasources
+                    - listitem [ref=e77]:
+                      - link "Datasets" [ref=e78] [cursor=pointer]:
+                        - /url: /datasets
+                    - listitem [ref=e79]:
+                      - link "ETL Designer" [ref=e80] [cursor=pointer]:
+                        - /url: /etl
+            - listitem [ref=e81]:
+              - generic [ref=e82]:
+                - button "Settings" [expanded] [ref=e86] [cursor=pointer]:
+                  - generic [ref=e88]:
+                    - img
+                  - generic [ref=e89]: Settings
+                - group "Settings" [ref=e90]:
+                  - list [ref=e91]:
+                    - listitem [ref=e92]:
+                      - link "Settings" [ref=e93] [cursor=pointer]:
+                        - /url: /settings
+    - generic [ref=e95]:
+      - generic [ref=e97]:
+        - generic [ref=e98]:
+          - heading "报表" [level=1] [ref=e100]
+          - generic [ref=e103]:
+            - button "创建报表" [expanded] [ref=e106] [cursor=pointer]:
+              - text: 创建报表
+              - generic [ref=e107]:
+                - img
+            - menu "创建报表" [ref=e111]:
+              - menuitem "即时报表" [active] [ref=e112] [cursor=pointer]:
+                - generic [ref=e115]: 即时报表
+              - menuitem "定时报表" [ref=e116] [cursor=pointer]:
+                - generic [ref=e119]: 定时报表
+              - menuitem "分页报表" [ref=e120] [cursor=pointer]:
+                - generic [ref=e123]: 分页报表
+        - paragraph [ref=e124]: 创建和管理自动化报表
+      - generic [ref=e128]:
+        - group [ref=e130]:
+          - generic [ref=e132]:
+            - img
+          - generic [ref=e134]: Request failed with status code 500
+        - button [ref=e136] [cursor=pointer]:
+          - generic [ref=e137]:
+            - img
+      - generic [ref=e140]:
+        - generic [ref=e144]:
+          - generic [ref=e147]:
+            - generic:
+              - generic:
+                - img
+            - searchbox "搜索报表" [ref=e148]
+          - list [ref=e151]:
+            - listitem [ref=e152]:
+              - button [disabled] [ref=e153]:
+                - generic [ref=e154]:
+                  - img
+            - listitem [ref=e155]:
+              - button "1" [ref=e156] [cursor=pointer]
+            - listitem [ref=e157]:
+              - button [disabled] [ref=e158]:
+                - generic [ref=e159]:
+                  - img
+        - table [ref=e163]:
+          - rowgroup [ref=e164]:
+            - row "名称 类型 格式 状态 最后运行 操作" [ref=e165]:
+              - columnheader "名称" [ref=e166]:
+                - button "名称" [ref=e167] [cursor=pointer]:
+                  - generic [ref=e168]: 名称
+                  - generic [ref=e170]:
+                    - img
+              - columnheader "类型" [ref=e171]:
+                - generic [ref=e173]: 类型
+              - columnheader "格式" [ref=e174]:
+                - generic [ref=e176]: 格式
+              - columnheader "状态" [ref=e177]:
+                - generic [ref=e179]: 状态
+              - columnheader "最后运行" [ref=e180]:
+                - generic [ref=e182]: 最后运行
+              - columnheader "操作" [ref=e183]:
+                - generic [ref=e185]: 操作
+          - rowgroup [ref=e186]:
+            - row "暂无报表 创建您的第一个报表来开始 创建报表" [ref=e187]:
+              - cell "暂无报表 创建您的第一个报表来开始 创建报表" [ref=e188]:
+                - generic [ref=e192]:
+                  - generic [ref=e193]: 暂无报表
+                  - generic [ref=e195]: 创建您的第一个报表来开始
+                  - button "创建报表" [ref=e197] [cursor=pointer]
+```

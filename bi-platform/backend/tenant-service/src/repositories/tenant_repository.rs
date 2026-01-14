@@ -8,6 +8,7 @@ use sea_orm::{
     DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, ColumnTrait,
     PaginatorTrait, Condition,
 };
+use uuid::Uuid;
 
 use insightflow_domain::entities::tenant::{
     self, Entity as TenantEntity, Model as TenantModel, TenantStatus,
@@ -40,7 +41,8 @@ impl TenantRepository {
 
     /// 根据 ID 查找租户
     pub async fn find_by_id(&self, id: &str) -> Result<Option<TenantModel>, sea_orm::DbErr> {
-        TenantEntity::find_by_id(id)
+        let uuid = Uuid::parse_str(id).map_err(|e| sea_orm::DbErr::Custom(e.to_string()))?;
+        TenantEntity::find_by_id(uuid)
             .filter(tenant::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
             .await

@@ -458,3 +458,100 @@ pub async fn save_canvas_state(
 
     Ok(StatusCode::NO_CONTENT)
 }
+
+// ============================================================================
+// 计算字段处理器
+// ============================================================================
+
+/// 列出计算字段
+///
+/// GET /datasets/:id/calculated-fields
+pub async fn list_calculated_fields(
+    State(state): State<AppState>,
+    Extension(user): Extension<UserContext>,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<CalculatedFieldResponse>> {
+    let ctx = ServiceContext::from(&user);
+    let result = state
+        .dataset_service
+        .list_calculated_fields(&ctx, &id)
+        .await
+        .map_err(ApiError::from)?;
+
+    Ok(Json(result))
+}
+
+/// 添加计算字段
+///
+/// POST /datasets/:id/calculated-fields
+pub async fn add_calculated_field(
+    State(state): State<AppState>,
+    Extension(user): Extension<UserContext>,
+    Path(id): Path<String>,
+    Json(req): Json<AddCalculatedFieldRequest>,
+) -> Result<(StatusCode, Json<CalculatedFieldResponse>), ApiError> {
+    let ctx = ServiceContext::from(&user);
+    let result = state
+        .dataset_service
+        .add_calculated_field(&ctx, &id, req)
+        .await
+        .map_err(ApiError::from)?;
+
+    Ok((StatusCode::CREATED, Json(result)))
+}
+
+/// 更新计算字段
+///
+/// PUT /datasets/:id/calculated-fields/:field_id
+pub async fn update_calculated_field(
+    State(state): State<AppState>,
+    Extension(user): Extension<UserContext>,
+    Path((id, field_id)): Path<(String, String)>,
+    Json(req): Json<UpdateCalculatedFieldRequest>,
+) -> ApiResult<CalculatedFieldResponse> {
+    let ctx = ServiceContext::from(&user);
+    let result = state
+        .dataset_service
+        .update_calculated_field(&ctx, &id, &field_id, req)
+        .await
+        .map_err(ApiError::from)?;
+
+    Ok(Json(result))
+}
+
+/// 删除计算字段
+///
+/// DELETE /datasets/:id/calculated-fields/:field_id
+pub async fn remove_calculated_field(
+    State(state): State<AppState>,
+    Extension(user): Extension<UserContext>,
+    Path((id, field_id)): Path<(String, String)>,
+) -> Result<StatusCode, ApiError> {
+    let ctx = ServiceContext::from(&user);
+    state
+        .dataset_service
+        .remove_calculated_field(&ctx, &id, &field_id)
+        .await
+        .map_err(ApiError::from)?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// 验证表达式
+///
+/// POST /datasets/:id/calculated-fields/validate
+pub async fn validate_expression(
+    State(state): State<AppState>,
+    Extension(user): Extension<UserContext>,
+    Path(id): Path<String>,
+    Json(req): Json<ValidateExpressionRequest>,
+) -> ApiResult<ValidateExpressionResponse> {
+    let ctx = ServiceContext::from(&user);
+    let result = state
+        .dataset_service
+        .validate_expression(&ctx, &id, &req.expression)
+        .await
+        .map_err(ApiError::from)?;
+
+    Ok(Json(result))
+}

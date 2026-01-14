@@ -1,3 +1,4 @@
+-- Active: 1767625827501@@127.0.0.1@5432@insightflow
 -- InsightFlow 数据库初始化脚本
 -- 此脚本在 PostgreSQL 容器首次启动时自动执行
 
@@ -53,9 +54,91 @@ BEGIN
 END;
 $$ language 'plpgsql';
 
+-- ============================================================================
+-- 创建初始管理员用户 (仅用于开发环境)
+-- 密码: Admin@123 (Argon2id 哈希)
+-- 生产环境请删除此用户或更改密码
+-- ============================================================================
+
+-- 首先确保 users 表存在 (由迁移脚本创建)
+-- 如果 users 表不存在，跳过用户创建
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'system' AND table_name = 'users') THEN
+        -- 检查管理员用户是否已存在
+        IF NOT EXISTS (SELECT 1 FROM system.users WHERE email = 'admin@insightflow.io') THEN
+            INSERT INTO system.users (
+                id,
+                tenant_id,
+                email,
+                password_hash,
+                name,
+                status,
+                role,
+                preferences,
+                created_at,
+                updated_at
+            ) VALUES (
+                '00000000-0000-0000-0000-000000000002',
+                '00000000-0000-0000-0000-000000000001',
+                'admin@insightflow.io',
+                -- Argon2id hash for 'Admin@123'
+                '$argon2id$v=19$m=19456,t=2,p=1$aW5zaWdodGZsb3c$YVhKrNQmk4pJjQz9fUJGLt2qXbJxH9dMnX3Vh7RLKIU',
+                '系统管理员',
+                'active',
+                'admin',
+                '{"theme": "light", "language": "zh-CN"}'::jsonb,
+                CURRENT_TIMESTAMP,
+                CURRENT_TIMESTAMP
+            );
+            RAISE NOTICE 'Default admin user created: admin@insightflow.io / Admin@123';
+        ELSE
+            RAISE NOTICE 'Admin user already exists, skipping...';
+        END IF;
+
+        -- 创建演示用户
+        IF NOT EXISTS (SELECT 1 FROM system.users WHERE email = 'demo@insightflow.io') THEN
+            INSERT INTO system.users (
+                id,
+                tenant_id,
+                email,
+                password_hash,
+                name,
+                status,
+                role,
+                preferences,
+                created_at,
+                updated_at
+            ) VALUES (
+                '00000000-0000-0000-0000-000000000003',
+                '00000000-0000-0000-0000-000000000001',
+                'demo@insightflow.io',
+                -- Argon2id hash for 'Demo@123'
+                '$argon2id$v=19$m=19456,t=2,p=1$aW5zaWdodGZsb3c$Kj8L9mR2vHpNxYzC3tQ7BWu5XcJfG6dOnW4Sh8PMKEA',
+                '演示用户',
+                'active',
+                'viewer',
+                '{"theme": "light", "language": "zh-CN"}'::jsonb,
+                CURRENT_TIMESTAMP,
+                CURRENT_TIMESTAMP
+            );
+            RAISE NOTICE 'Demo user created: demo@insightflow.io / Demo@123';
+        END IF;
+    ELSE
+        RAISE NOTICE 'Users table does not exist yet, skipping user creation...';
+    END IF;
+END
+$$;
+
 -- 输出完成消息
 DO $$
 BEGIN
     RAISE NOTICE 'InsightFlow database initialized successfully';
+    RAISE NOTICE '';
+    RAISE NOTICE '=== 默认测试账户 (仅用于开发) ===';
+    RAISE NOTICE '管理员: admin@insightflow.io / Admin@123';
+    RAISE NOTICE '演示用户: demo@insightflow.io / Demo@123';
+    RAISE NOTICE '';
+    RAISE NOTICE '注意: 生产环境请通过 /auth/register 创建用户并删除测试账户';
 END
 $$;

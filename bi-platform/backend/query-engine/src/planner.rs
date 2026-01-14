@@ -625,7 +625,11 @@ mod tests {
 
         let plan = planner.plan(&stmt).unwrap();
 
-        assert!(matches!(plan, PlanNode::TableScan { .. }));
+        // plan_select 总是会添加 Projection 层，所以顶层是 Projection，内部是 TableScan
+        assert!(matches!(plan, PlanNode::Projection { .. }));
+        if let PlanNode::Projection { input, .. } = plan {
+            assert!(matches!(*input, PlanNode::TableScan { .. }));
+        }
     }
 
     #[test]
@@ -651,6 +655,10 @@ mod tests {
 
         let plan = planner.plan(&stmt).unwrap();
 
-        assert!(matches!(plan, PlanNode::Filter { .. }));
+        // plan_select 在 Filter 上添加 Projection 层
+        assert!(matches!(plan, PlanNode::Projection { .. }));
+        if let PlanNode::Projection { input, .. } = plan {
+            assert!(matches!(*input, PlanNode::Filter { .. }));
+        }
     }
 }

@@ -58,247 +58,8 @@ import {
   ANOMALY_TYPE_LABELS,
 } from '@/types/dataQuality';
 
-// ==================== Mock 数据 ====================
-
-const mockScoreOverview: QualityScoreOverview = {
-  overallScore: 87,
-  trend: 'up',
-  changePercent: 2.3,
-  dimensionScores: [
-    { dimension: 'completeness', score: 92, ruleCount: 15, passedCount: 14, failedCount: 1, trend: 'stable', changePercent: 0 },
-    { dimension: 'uniqueness', score: 98, ruleCount: 8, passedCount: 8, failedCount: 0, trend: 'up', changePercent: 1.2 },
-    { dimension: 'validity', score: 85, ruleCount: 12, passedCount: 10, failedCount: 2, trend: 'down', changePercent: -3.5 },
-    { dimension: 'consistency', score: 78, ruleCount: 6, passedCount: 5, failedCount: 1, trend: 'up', changePercent: 5.0 },
-    { dimension: 'timeliness', score: 95, ruleCount: 5, passedCount: 5, failedCount: 0, trend: 'stable', changePercent: 0 },
-    { dimension: 'accuracy', score: 82, ruleCount: 10, passedCount: 8, failedCount: 2, trend: 'down', changePercent: -1.8 },
-  ],
-  lastUpdatedAt: new Date().toISOString(),
-  totalRules: 56,
-  activeRules: 48,
-  passedRules: 50,
-  failedRules: 6,
-  warningRules: 3,
-};
-
-// 生成过去30天的趋势数据
-const generateTrendData = (): QualityTrendPoint[] => {
-  const data: QualityTrendPoint[] = [];
-  const now = new Date();
-
-  for (let i = 29; i >= 0; i--) {
-    const date = new Date(now);
-    date.setDate(date.getDate() - i);
-
-    // 生成波动的分数
-    const baseScore = 85 + Math.random() * 10 - 5;
-    data.push({
-      timestamp: date.toISOString(),
-      overallScore: Math.round(baseScore * 10) / 10,
-      dimensionScores: {
-        completeness: Math.round((90 + Math.random() * 8) * 10) / 10,
-        uniqueness: Math.round((95 + Math.random() * 5) * 10) / 10,
-        validity: Math.round((82 + Math.random() * 10) * 10) / 10,
-        consistency: Math.round((75 + Math.random() * 12) * 10) / 10,
-        timeliness: Math.round((92 + Math.random() * 6) * 10) / 10,
-        accuracy: Math.round((80 + Math.random() * 10) * 10) / 10,
-      },
-    });
-  }
-
-  return data;
-};
-
-const mockTrendData = generateTrendData();
-
-const mockRules: QualityRule[] = [
-  {
-    id: 'rule-1',
-    name: '订单表主键唯一性',
-    description: '检查订单ID是否唯一',
-    type: 'uniqueness',
-    severity: 'critical',
-    status: 'enabled',
-    datasetId: 'ds-1',
-    datasetName: '销售订单',
-    tableName: 'orders',
-    config: { fields: ['order_id'], caseSensitive: true },
-    threshold: 100,
-    lastCheckAt: new Date(Date.now() - 3600000).toISOString(),
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-15T00:00:00Z',
-    createdBy: 'admin',
-    tenantId: 'tenant-1',
-  },
-  {
-    id: 'rule-2',
-    name: '客户邮箱格式验证',
-    description: '检查客户邮箱格式是否有效',
-    type: 'validity',
-    severity: 'high',
-    status: 'enabled',
-    datasetId: 'ds-2',
-    datasetName: '客户信息',
-    tableName: 'customers',
-    config: { field: 'email', validationType: 'format', formatType: 'email' },
-    threshold: 95,
-    lastCheckAt: new Date(Date.now() - 7200000).toISOString(),
-    createdAt: '2024-01-05T00:00:00Z',
-    updatedAt: '2024-01-10T00:00:00Z',
-    createdBy: 'admin',
-    tenantId: 'tenant-1',
-  },
-  {
-    id: 'rule-3',
-    name: '产品价格完整性',
-    description: '检查产品价格字段不为空',
-    type: 'completeness',
-    severity: 'high',
-    status: 'enabled',
-    datasetId: 'ds-3',
-    datasetName: '产品目录',
-    tableName: 'products',
-    config: { fields: ['price', 'cost'], allowEmpty: false },
-    threshold: 100,
-    lastCheckAt: new Date(Date.now() - 1800000).toISOString(),
-    createdAt: '2024-01-08T00:00:00Z',
-    updatedAt: '2024-01-08T00:00:00Z',
-    createdBy: 'admin',
-    tenantId: 'tenant-1',
-  },
-];
-
-const mockCheckResults: QualityCheckResult[] = [
-  {
-    id: 'result-1',
-    ruleId: 'rule-1',
-    ruleName: '订单表主键唯一性',
-    ruleType: 'uniqueness',
-    datasetId: 'ds-1',
-    datasetName: '销售订单',
-    status: 'passed',
-    score: 100,
-    passedCount: 125000,
-    failedCount: 0,
-    totalCount: 125000,
-    executionTimeMs: 2340,
-    checkedAt: new Date(Date.now() - 3600000).toISOString(),
-    createdAt: new Date(Date.now() - 3600000).toISOString(),
-    updatedAt: new Date(Date.now() - 3600000).toISOString(),
-    createdBy: 'system',
-    tenantId: 'tenant-1',
-  },
-  {
-    id: 'result-2',
-    ruleId: 'rule-2',
-    ruleName: '客户邮箱格式验证',
-    ruleType: 'validity',
-    datasetId: 'ds-2',
-    datasetName: '客户信息',
-    status: 'warning',
-    score: 96,
-    passedCount: 48000,
-    failedCount: 2000,
-    totalCount: 50000,
-    executionTimeMs: 1856,
-    checkedAt: new Date(Date.now() - 7200000).toISOString(),
-    createdAt: new Date(Date.now() - 7200000).toISOString(),
-    updatedAt: new Date(Date.now() - 7200000).toISOString(),
-    createdBy: 'system',
-    tenantId: 'tenant-1',
-  },
-  {
-    id: 'result-3',
-    ruleId: 'rule-3',
-    ruleName: '产品价格完整性',
-    ruleType: 'completeness',
-    datasetId: 'ds-3',
-    datasetName: '产品目录',
-    status: 'failed',
-    score: 85,
-    passedCount: 8500,
-    failedCount: 1500,
-    totalCount: 10000,
-    executionTimeMs: 890,
-    checkedAt: new Date(Date.now() - 1800000).toISOString(),
-    createdAt: new Date(Date.now() - 1800000).toISOString(),
-    updatedAt: new Date(Date.now() - 1800000).toISOString(),
-    createdBy: 'system',
-    tenantId: 'tenant-1',
-    details: [
-      {
-        field: 'price',
-        errorMessage: '存在空值',
-        affectedCount: 1200,
-      },
-      {
-        field: 'cost',
-        errorMessage: '存在空值',
-        affectedCount: 300,
-      },
-    ],
-  },
-];
-
-const mockAnomalies: QualityAnomaly[] = [
-  {
-    id: 'anomaly-1',
-    ruleId: 'rule-3',
-    ruleName: '产品价格完整性',
-    datasetId: 'ds-3',
-    datasetName: '产品目录',
-    anomalyType: 'threshold_breach',
-    alertLevel: 'critical',
-    status: 'open',
-    title: '产品价格完整性检查失败',
-    description: '产品价格完整性检查分数降至85分，低于设定阈值100分',
-    detectedAt: new Date(Date.now() - 1800000).toISOString(),
-    previousValue: 98,
-    currentValue: 85,
-    expectedRange: { min: 100, max: 100 },
-    affectedRecords: 1500,
-    createdAt: new Date(Date.now() - 1800000).toISOString(),
-    updatedAt: new Date(Date.now() - 1800000).toISOString(),
-    createdBy: 'system',
-    tenantId: 'tenant-1',
-  },
-  {
-    id: 'anomaly-2',
-    datasetId: 'ds-1',
-    datasetName: '销售订单',
-    anomalyType: 'volume_anomaly',
-    alertLevel: 'warning',
-    status: 'acknowledged',
-    title: '订单数据量异常增长',
-    description: '过去1小时订单数据量较前一天同期增长150%，请确认是否正常业务波动',
-    detectedAt: new Date(Date.now() - 5400000).toISOString(),
-    previousValue: 5000,
-    currentValue: 12500,
-    createdAt: new Date(Date.now() - 5400000).toISOString(),
-    updatedAt: new Date(Date.now() - 3600000).toISOString(),
-    createdBy: 'system',
-    tenantId: 'tenant-1',
-    assignee: 'zhang.san@company.com',
-  },
-  {
-    id: 'anomaly-3',
-    ruleId: 'rule-2',
-    ruleName: '客户邮箱格式验证',
-    datasetId: 'ds-2',
-    datasetName: '客户信息',
-    anomalyType: 'trend_deviation',
-    alertLevel: 'warning',
-    status: 'open',
-    title: '邮箱格式验证通过率持续下降',
-    description: '客户邮箱格式验证通过率在过去7天持续下降，从99.5%降至96%',
-    detectedAt: new Date(Date.now() - 86400000).toISOString(),
-    previousValue: 99.5,
-    currentValue: 96,
-    createdAt: new Date(Date.now() - 86400000).toISOString(),
-    updatedAt: new Date(Date.now() - 86400000).toISOString(),
-    createdBy: 'system',
-    tenantId: 'tenant-1',
-  },
-];
+import { dataQualityService } from '@/services/dataQuality.service';
+import { datasetService } from '@/services/dataset.service';
 
 // ==================== 子组件 ====================
 
@@ -576,15 +337,29 @@ function DimensionScoreList({ dimensions }: { dimensions: DimensionScore[] }) {
 
 // ==================== 主组件 ====================
 
+// 初始空数据
+const emptyScoreOverview: QualityScoreOverview = {
+  overallScore: 0,
+  trend: 'stable',
+  changePercent: 0,
+  dimensionScores: [],
+  lastUpdatedAt: new Date().toISOString(),
+  totalRules: 0,
+  activeRules: 0,
+  passedRules: 0,
+  failedRules: 0,
+  warningRules: 0,
+};
+
 export default function DataQualityDashboardPage() {
   // 状态管理
   const [activeTab, setActiveTab] = useState('overview');
-  const [scoreOverview, setScoreOverview] = useState<QualityScoreOverview>(mockScoreOverview);
-  const [trendData, setTrendData] = useState<QualityTrendPoint[]>(mockTrendData);
-  const [rules, setRules] = useState<QualityRule[]>(mockRules);
-  const [checkResults, setCheckResults] = useState<QualityCheckResult[]>(mockCheckResults);
-  const [anomalies, setAnomalies] = useState<QualityAnomaly[]>(mockAnomalies);
-  const [loading, setLoading] = useState(false);
+  const [scoreOverview, setScoreOverview] = useState<QualityScoreOverview>(emptyScoreOverview);
+  const [trendData, setTrendData] = useState<QualityTrendPoint[]>([]);
+  const [rules, setRules] = useState<QualityRule[]>([]);
+  const [checkResults, setCheckResults] = useState<QualityCheckResult[]>([]);
+  const [anomalies, setAnomalies] = useState<QualityAnomaly[]>([]);
+  const [loading, setLoading] = useState(true);
 
   // 筛选状态
   const [selectedDataset, setSelectedDataset] = useState<{ label: string; value: string } | null>(null);
@@ -607,33 +382,115 @@ export default function DataQualityDashboardPage() {
   // 通知消息
   const [flashItems, setFlashItems] = useState<FlashbarProps.MessageDefinition[]>([]);
 
-  // 数据集选项（Mock）
-  const datasetOptions = [
+  // 数据集选项
+  const [datasetOptions, setDatasetOptions] = useState<{ label: string; value: string }[]>([
     { label: '全部数据集', value: '' },
-    { label: '销售订单', value: 'ds-1' },
-    { label: '客户信息', value: 'ds-2' },
-    { label: '产品目录', value: 'ds-3' },
-  ];
+  ]);
 
-  // 加载数据
+  // 加载数据集列表
   useEffect(() => {
-    // 实际应用中从 API 加载数据
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-    }, 500);
+    const loadDatasets = async () => {
+      try {
+        const response = await datasetService.list({ pageSize: 100 });
+        const options = [
+          { label: '全部数据集', value: '' },
+          ...response.items.map((ds) => ({ label: ds.name, value: ds.id })),
+        ];
+        setDatasetOptions(options);
+      } catch (error) {
+        console.error('Failed to load datasets:', error);
+      }
+    };
+    loadDatasets();
+  }, []);
+
+  // 加载质量数据
+  useEffect(() => {
+    const loadData = async () => {
+      setLoading(true);
+      try {
+        const datasetId = selectedDataset?.value || undefined;
+
+        // 计算日期范围
+        let startDate: string | undefined;
+        let endDate: string | undefined;
+        if (dateRange?.type === 'relative') {
+          const now = new Date();
+          endDate = now.toISOString();
+          const start = new Date(now);
+          start.setDate(start.getDate() - (dateRange.amount || 30));
+          startDate = start.toISOString();
+        }
+
+        // 并行加载所有数据
+        const [overview, trend, rulesData, resultsData, anomaliesData] = await Promise.all([
+          dataQualityService.getScoreOverview(datasetId),
+          startDate && endDate
+            ? dataQualityService.getQualityTrend({
+                datasetId,
+                dateRange: { start: startDate, end: endDate },
+                granularity: 'day',
+              })
+            : Promise.resolve([]),
+          dataQualityService.listRules({ datasetId, pageSize: 100 }),
+          dataQualityService.listCheckResults({ datasetId, pageSize: 100 }),
+          dataQualityService.listAnomalies({ datasetId, pageSize: 100 }),
+        ]);
+
+        setScoreOverview(overview);
+        setTrendData(trend);
+        setRules(rulesData.items);
+        setCheckResults(resultsData.items);
+        setAnomalies(anomaliesData.items);
+      } catch (error) {
+        console.error('Failed to load quality data:', error);
+        setFlashItems([
+          {
+            type: 'error',
+            content: '加载数据质量信息失败',
+            dismissible: true,
+            onDismiss: () => setFlashItems([]),
+          },
+        ]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadData();
   }, [selectedDataset, dateRange]);
 
   // 运行全部检查
   const handleRunAllChecks = async () => {
     setLoading(true);
     try {
-      // 模拟 API 调用
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const datasetId = selectedDataset?.value || undefined;
+      const ruleIds = rules.filter(r => r.status === 'enabled').map(r => r.id);
+
+      const result = await dataQualityService.runChecks({
+        ruleIds,
+        datasetId,
+      });
+
       setFlashItems([
         {
           type: 'success',
-          content: '质量检查已完成，共执行 56 条规则',
+          content: `质量检查已启动，共执行 ${ruleIds.length} 条规则`,
+          dismissible: true,
+          onDismiss: () => setFlashItems([]),
+        },
+      ]);
+
+      // 重新加载检查结果
+      const resultsData = await dataQualityService.listCheckResults({
+        datasetId,
+        pageSize: 100
+      });
+      setCheckResults(resultsData.items);
+    } catch (error: any) {
+      setFlashItems([
+        {
+          type: 'error',
+          content: `质量检查失败: ${error.message}`,
           dismissible: true,
           onDismiss: () => setFlashItems([]),
         },
@@ -657,34 +514,68 @@ export default function DataQualityDashboardPage() {
 
   // 保存规则
   const handleSaveRule = async (input: QualityRuleInput) => {
-    // 模拟保存
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setFlashItems([
-      {
-        type: 'success',
-        content: editingRule ? '规则已更新' : '规则已创建',
-        dismissible: true,
-        onDismiss: () => setFlashItems([]),
-      },
-    ]);
-    setRuleEditorVisible(false);
+    try {
+      if (editingRule) {
+        await dataQualityService.updateRule(editingRule.id, input);
+      } else {
+        await dataQualityService.createRule(input);
+      }
+
+      // 重新加载规则列表
+      const rulesData = await dataQualityService.listRules({
+        datasetId: selectedDataset?.value || undefined,
+        pageSize: 100,
+      });
+      setRules(rulesData.items);
+
+      setFlashItems([
+        {
+          type: 'success',
+          content: editingRule ? '规则已更新' : '规则已创建',
+          dismissible: true,
+          onDismiss: () => setFlashItems([]),
+        },
+      ]);
+      setRuleEditorVisible(false);
+    } catch (error: any) {
+      setFlashItems([
+        {
+          type: 'error',
+          content: `保存规则失败: ${error.message}`,
+          dismissible: true,
+          onDismiss: () => setFlashItems([]),
+        },
+      ]);
+    }
   };
 
   // 确认异常
-  const handleAcknowledgeAnomaly = (anomaly: QualityAnomaly) => {
-    setAnomalies((prev) =>
-      prev.map((a) =>
-        a.id === anomaly.id ? { ...a, status: 'acknowledged' as AlertStatus } : a
-      )
-    );
-    setFlashItems([
-      {
-        type: 'info',
-        content: '告警已确认',
-        dismissible: true,
-        onDismiss: () => setFlashItems([]),
-      },
-    ]);
+  const handleAcknowledgeAnomaly = async (anomaly: QualityAnomaly) => {
+    try {
+      await dataQualityService.acknowledgeAnomaly(anomaly.id);
+      setAnomalies((prev) =>
+        prev.map((a) =>
+          a.id === anomaly.id ? { ...a, status: 'acknowledged' as AlertStatus } : a
+        )
+      );
+      setFlashItems([
+        {
+          type: 'info',
+          content: '告警已确认',
+          dismissible: true,
+          onDismiss: () => setFlashItems([]),
+        },
+      ]);
+    } catch (error: any) {
+      setFlashItems([
+        {
+          type: 'error',
+          content: `确认告警失败: ${error.message}`,
+          dismissible: true,
+          onDismiss: () => setFlashItems([]),
+        },
+      ]);
+    }
   };
 
   // 打开解决弹窗
@@ -695,25 +586,37 @@ export default function DataQualityDashboardPage() {
   };
 
   // 解决异常
-  const handleResolveAnomaly = () => {
+  const handleResolveAnomaly = async () => {
     if (!resolvingAnomaly) return;
 
-    setAnomalies((prev) =>
-      prev.map((a) =>
-        a.id === resolvingAnomaly.id
-          ? { ...a, status: 'resolved' as AlertStatus, resolution, resolvedAt: new Date().toISOString() }
-          : a
-      )
-    );
-    setResolveModalVisible(false);
-    setFlashItems([
-      {
-        type: 'success',
-        content: '告警已解决',
-        dismissible: true,
-        onDismiss: () => setFlashItems([]),
-      },
-    ]);
+    try {
+      await dataQualityService.resolveAnomaly(resolvingAnomaly.id, resolution);
+      setAnomalies((prev) =>
+        prev.map((a) =>
+          a.id === resolvingAnomaly.id
+            ? { ...a, status: 'resolved' as AlertStatus, resolution, resolvedAt: new Date().toISOString() }
+            : a
+        )
+      );
+      setResolveModalVisible(false);
+      setFlashItems([
+        {
+          type: 'success',
+          content: '告警已解决',
+          dismissible: true,
+          onDismiss: () => setFlashItems([]),
+        },
+      ]);
+    } catch (error: any) {
+      setFlashItems([
+        {
+          type: 'error',
+          content: `解决告警失败: ${error.message}`,
+          dismissible: true,
+          onDismiss: () => setFlashItems([]),
+        },
+      ]);
+    }
   };
 
   // 统计摘要
@@ -951,24 +854,66 @@ export default function DataQualityDashboardPage() {
                       loading={loading}
                       onEditRule={handleEditRule}
                       onDeleteRule={async (rule) => {
-                        setRules((prev) => prev.filter((r) => r.id !== rule.id));
+                        try {
+                          await dataQualityService.deleteRule(rule.id);
+                          setRules((prev) => prev.filter((r) => r.id !== rule.id));
+                          setFlashItems([{
+                            type: 'success',
+                            content: '规则已删除',
+                            dismissible: true,
+                            onDismiss: () => setFlashItems([]),
+                          }]);
+                        } catch (error: any) {
+                          setFlashItems([{
+                            type: 'error',
+                            content: `删除规则失败: ${error.message}`,
+                            dismissible: true,
+                            onDismiss: () => setFlashItems([]),
+                          }]);
+                        }
                       }}
                       onToggleStatus={async (rule, enabled) => {
-                        setRules((prev) =>
-                          prev.map((r) =>
-                            r.id === rule.id ? { ...r, status: enabled ? 'enabled' : 'disabled' } : r
-                          )
-                        );
+                        try {
+                          await dataQualityService.toggleRuleStatus(rule.id, enabled);
+                          setRules((prev) =>
+                            prev.map((r) =>
+                              r.id === rule.id ? { ...r, status: enabled ? 'enabled' : 'disabled' } : r
+                            )
+                          );
+                        } catch (error: any) {
+                          setFlashItems([{
+                            type: 'error',
+                            content: `更新规则状态失败: ${error.message}`,
+                            dismissible: true,
+                            onDismiss: () => setFlashItems([]),
+                          }]);
+                        }
                       }}
                       onRunRule={async (rule) => {
-                        setFlashItems([
-                          {
+                        try {
+                          setFlashItems([{
                             type: 'info',
                             content: '正在执行质量检查...',
                             dismissible: true,
                             onDismiss: () => setFlashItems([]),
-                          },
-                        ]);
+                          }]);
+                          const result = await dataQualityService.runRuleCheck(rule.id);
+                          // 更新检查结果列表
+                          setCheckResults((prev) => [result, ...prev.filter(r => r.ruleId !== rule.id)]);
+                          setFlashItems([{
+                            type: 'success',
+                            content: `规则检查完成，得分: ${result.score}`,
+                            dismissible: true,
+                            onDismiss: () => setFlashItems([]),
+                          }]);
+                        } catch (error: any) {
+                          setFlashItems([{
+                            type: 'error',
+                            content: `执行检查失败: ${error.message}`,
+                            dismissible: true,
+                            onDismiss: () => setFlashItems([]),
+                          }]);
+                        }
                       }}
                     />
                   ),
@@ -986,14 +931,34 @@ export default function DataQualityDashboardPage() {
                         if (rule) handleEditRule(rule);
                       }}
                       onRerunCheck={async (resultId) => {
-                        setFlashItems([
-                          {
+                        try {
+                          const result = checkResults.find(r => r.id === resultId);
+                          if (!result) return;
+
+                          setFlashItems([{
                             type: 'info',
                             content: '正在重新执行检查...',
                             dismissible: true,
                             onDismiss: () => setFlashItems([]),
-                          },
-                        ]);
+                          }]);
+
+                          const newResult = await dataQualityService.runRuleCheck(result.ruleId);
+                          setCheckResults((prev) => [newResult, ...prev.filter(r => r.id !== resultId)]);
+
+                          setFlashItems([{
+                            type: 'success',
+                            content: `检查完成，得分: ${newResult.score}`,
+                            dismissible: true,
+                            onDismiss: () => setFlashItems([]),
+                          }]);
+                        } catch (error: any) {
+                          setFlashItems([{
+                            type: 'error',
+                            content: `重新执行检查失败: ${error.message}`,
+                            dismissible: true,
+                            onDismiss: () => setFlashItems([]),
+                          }]);
+                        }
                       }}
                     />
                   ),

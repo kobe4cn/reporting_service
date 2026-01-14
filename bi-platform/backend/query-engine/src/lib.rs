@@ -32,12 +32,12 @@ pub fn create_router() -> Router {
         .route("/query/explain", post(handlers::query::explain_query))
         .route("/query/validate", post(handlers::query::validate_query))
         // 查询状态
-        .route("/query/:id/status", get(handlers::query::get_query_status))
-        .route("/query/:id/cancel", post(handlers::query::cancel_query))
-        .route("/query/:id/result", get(handlers::query::get_query_result))
+        .route("/query/{id}/status", get(handlers::query::get_query_status))
+        .route("/query/{id}/cancel", post(handlers::query::cancel_query))
+        .route("/query/{id}/result", get(handlers::query::get_query_result))
         // 查询历史
         .route("/query/history", get(handlers::history::list_query_history))
-        .route("/query/history/:id", get(handlers::history::get_query_detail))
+        .route("/query/history/{id}", get(handlers::history::get_query_detail))
         // 缓存管理
         .route("/cache/invalidate", post(handlers::cache::invalidate_cache))
         .route("/cache/stats", get(handlers::cache::get_cache_stats))

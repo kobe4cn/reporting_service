@@ -2,5 +2,18 @@
     "rust-analyzer.linkedProjects": [
       "bi-platform/Cargo.toml",
       
+    ],
+    "sqltools.connections": [
+      {
+        "ssh": "Disabled",
+        "previewLimit": 50,
+        "server": "localhost",
+        "port": 5432,
+        "driver": "PostgreSQL",
+        "name": "bi",
+        "database": "insightflow",
+        "username": "postgres",
+        "password": "postgres"
+      }
     ]
   }

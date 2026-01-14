@@ -1,6 +1,10 @@
 /**
  * 图表 Widget 组件
  * 渲染各种类型的 ECharts 图表
+ *
+ * 支持两种配置格式：
+ * 1. 旧格式: widget.config.chartConfig.type / dimensions / measures
+ * 2. 新格式: widget.config.chartType / dimensions / measures
  */
 
 import React, { useMemo } from 'react';
@@ -26,6 +30,24 @@ export interface ChartWidgetProps {
   height: number;
 }
 
+// 扩展的配置类型，支持新的配置格式
+interface ExtendedChartConfig extends Record<string, unknown> {
+  chartType?: ChartType;
+  dimensions?: string[];
+  measures?: string[];
+  showLegend?: boolean;
+  showLabel?: boolean;
+  smooth?: boolean;
+  stacked?: boolean;
+  horizontal?: boolean;
+  donut?: boolean;
+  radarShape?: 'polygon' | 'circle';
+  funnelSort?: 'ascending' | 'descending' | 'none';
+  funnelOrient?: 'vertical' | 'horizontal';
+  gaugeMin?: number;
+  gaugeMax?: number;
+}
+
 /**
  * 图表 Widget 组件
  */
@@ -34,15 +56,36 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
   width,
   height,
 }) => {
-  const config = widget.config as ChartWidgetConfig | undefined;
-  const chartConfig = config?.chartConfig;
-  const chartType = chartConfig?.type || 'bar';
+  const rawConfig = widget.config as (ChartWidgetConfig & ExtendedChartConfig) | undefined;
 
-  // 获取图表数据
+  // 兼容新旧配置格式
+  const chartConfig = rawConfig?.chartConfig;
+  // 优先使用新格式的 chartType，其次使用旧格式的 chartConfig.type
+  const chartType = (rawConfig?.chartType || chartConfig?.type || 'bar') as ChartType;
+
+  // 合并配置：新格式覆盖旧格式
+  const mergedConfig = useMemo(() => ({
+    type: chartType,
+    dimensions: rawConfig?.dimensions || chartConfig?.dimensions || [],
+    measures: rawConfig?.measures || chartConfig?.measures || [],
+    showLegend: rawConfig?.showLegend ?? chartConfig?.showLegend ?? true,
+    showLabel: rawConfig?.showLabel ?? chartConfig?.showLabel ?? false,
+    smooth: rawConfig?.smooth ?? chartConfig?.smooth ?? false,
+    stacked: rawConfig?.stacked ?? chartConfig?.stacked ?? false,
+    horizontal: rawConfig?.horizontal ?? chartConfig?.horizontal ?? false,
+    donut: rawConfig?.donut ?? chartConfig?.donut ?? false,
+    radarShape: rawConfig?.radarShape ?? chartConfig?.radarShape ?? 'polygon',
+    funnelSort: rawConfig?.funnelSort ?? chartConfig?.funnelSort ?? 'descending',
+    funnelOrient: rawConfig?.funnelOrient ?? chartConfig?.funnelOrient ?? 'vertical',
+    gaugeMin: rawConfig?.gaugeMin ?? chartConfig?.gaugeMin ?? 0,
+    gaugeMax: rawConfig?.gaugeMax ?? chartConfig?.gaugeMax ?? 100,
+  }), [rawConfig, chartConfig, chartType]);
+
+  // 获取图表数据 - 传递合并后的配置
   const { data, isLoading, error } = useWidgetChartData(
     widget.id,
-    config?.datasetId ?? widget.datasetId,
-    chartConfig
+    rawConfig?.datasetId ?? widget.datasetId,
+    mergedConfig
   );
 
   // 计算内容区域高度（减去头部）
@@ -94,8 +137,8 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
         return (
           <BarChart
             {...commonProps}
-            stacked={chartType === 'bar_stacked' || chartConfig?.stacked}
-            horizontal={chartType === 'bar_horizontal' || chartConfig?.horizontal}
+            stacked={chartType === 'bar_stacked' || mergedConfig.stacked}
+            horizontal={chartType === 'bar_horizontal' || mergedConfig.horizontal}
           />
         );
 
@@ -104,7 +147,7 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
         return (
           <LineChart
             {...commonProps}
-            smooth={chartType === 'line_smooth' || chartConfig?.smooth}
+            smooth={chartType === 'line_smooth' || mergedConfig.smooth}
           />
         );
 
@@ -113,7 +156,7 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
         return (
           <AreaChart
             {...commonProps}
-            stacked={chartType === 'area_stacked' || chartConfig?.stacked}
+            stacked={chartType === 'area_stacked' || mergedConfig.stacked}
           />
         );
 
@@ -122,7 +165,7 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
         return (
           <PieChart
             {...commonProps}
-            donut={chartType === 'donut' || chartConfig?.donut}
+            donut={chartType === 'donut' || mergedConfig.donut}
           />
         );
 
@@ -133,7 +176,7 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
         return (
           <RadarChart
             {...commonProps}
-            config={{ radarShape: chartConfig?.radarShape ?? 'polygon' }}
+            config={{ radarShape: mergedConfig.radarShape }}
           />
         );
 
@@ -142,8 +185,8 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
           <FunnelChart
             {...commonProps}
             config={{
-              funnelSort: chartConfig?.funnelSort ?? 'descending',
-              funnelOrient: chartConfig?.funnelOrient ?? 'vertical',
+              funnelSort: mergedConfig.funnelSort,
+              funnelOrient: mergedConfig.funnelOrient,
             }}
           />
         );
@@ -157,8 +200,8 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
               measures: [{ name: 'value', data: [data?.value ?? 0] }],
             }}
             height={contentHeight}
-            min={chartConfig?.gaugeMin ?? 0}
-            max={chartConfig?.gaugeMax ?? 100}
+            min={mergedConfig.gaugeMin}
+            max={mergedConfig.gaugeMax}
           />
         );
 
@@ -174,7 +217,7 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
           <BarChart {...commonProps} />
         );
     }
-  }, [chartType, chartData, contentHeight, chartConfig, data]);
+  }, [chartType, chartData, contentHeight, mergedConfig, data]);
 
   return (
     <WidgetContent

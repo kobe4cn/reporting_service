@@ -244,27 +244,27 @@ pub fn create_router(state: AppState) -> Router {
         // 告警规则
         .route("/api/v1/alerts/rules", get(list_alert_rules).post(create_alert_rule))
         .route(
-            "/api/v1/alerts/rules/:id",
+            "/api/v1/alerts/rules/{id}",
             get(get_alert_rule).put(update_alert_rule).delete(delete_alert_rule),
         )
-        .route("/api/v1/alerts/rules/:id/enable", post(enable_alert_rule))
-        .route("/api/v1/alerts/rules/:id/disable", post(disable_alert_rule))
+        .route("/api/v1/alerts/rules/{id}/enable", post(enable_alert_rule))
+        .route("/api/v1/alerts/rules/{id}/disable", post(disable_alert_rule))
         // 告警实例
         .route("/api/v1/alerts/active", get(list_active_alerts))
-        .route("/api/v1/alerts/:id/acknowledge", post(acknowledge_alert))
-        .route("/api/v1/alerts/:id/resolve", post(resolve_alert))
+        .route("/api/v1/alerts/{id}/acknowledge", post(acknowledge_alert))
+        .route("/api/v1/alerts/{id}/resolve", post(resolve_alert))
         // 基准测试
         .route("/api/v1/benchmarks", get(list_benchmarks).post(create_benchmark))
-        .route("/api/v1/benchmarks/:id", get(get_benchmark).delete(delete_benchmark))
-        .route("/api/v1/benchmarks/:id/run", post(run_benchmark))
-        .route("/api/v1/benchmarks/results/:id", get(get_benchmark_result))
+        .route("/api/v1/benchmarks/{id}", get(get_benchmark).delete(delete_benchmark))
+        .route("/api/v1/benchmarks/{id}/run", post(run_benchmark))
+        .route("/api/v1/benchmarks/results/{id}", get(get_benchmark_result))
         .route("/api/v1/benchmarks/compare", post(compare_benchmarks))
         // 优化建议
         .route(
             "/api/v1/recommendations",
             get(list_recommendations).post(create_recommendation),
         )
-        .route("/api/v1/recommendations/:id/status", put(update_recommendation_status))
+        .route("/api/v1/recommendations/{id}/status", put(update_recommendation_status))
         .route("/api/v1/recommendations/generate", post(generate_recommendations))
         // 资源监控
         .route("/api/v1/resources/usage", post(record_resource_usage))

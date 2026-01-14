@@ -1,0 +1,92 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e2]:
+  - banner [ref=e5]:
+    - generic [ref=e6]:
+      - link "InsightFlow Logo InsightFlow" [ref=e8] [cursor=pointer]:
+        - /url: /
+        - img "InsightFlow Logo" [ref=e9]
+        - generic [ref=e10]: InsightFlow
+      - generic [ref=e11]:
+        - button "Notifications" [ref=e14]:
+          - generic [ref=e15]:
+            - img
+        - button "Settings" [ref=e21] [cursor=pointer]:
+          - generic [ref=e22]:
+            - img
+        - button "系统管理员" [ref=e28] [cursor=pointer]:
+          - generic [ref=e29]:
+            - img
+          - generic [ref=e30]: 系统管理员
+          - generic [ref=e31]:
+            - img
+  - main [ref=e33]:
+    - navigation [ref=e34]:
+      - generic [ref=e35]:
+        - button [ref=e37] [cursor=pointer]:
+          - generic [ref=e38]:
+            - img
+        - generic [ref=e39]:
+          - heading "InsightFlow" [level=2] [ref=e40]:
+            - link "InsightFlow" [ref=e41] [cursor=pointer]:
+              - /url: /
+              - generic [ref=e42]: InsightFlow
+          - list [ref=e44]:
+            - listitem [ref=e45]:
+              - generic [ref=e46]:
+                - button "Home" [expanded] [ref=e50] [cursor=pointer]:
+                  - generic [ref=e52]:
+                    - img
+                  - generic [ref=e53]: Home
+                - group "Home" [ref=e54]:
+                  - list [ref=e55]:
+                    - listitem [ref=e56]:
+                      - link "Home" [ref=e57] [cursor=pointer]:
+                        - /url: /
+                    - listitem [ref=e58]:
+                      - link "Dashboards" [ref=e59] [cursor=pointer]:
+                        - /url: /dashboards
+                    - listitem [ref=e60]:
+                      - link "Reports" [ref=e61] [cursor=pointer]:
+                        - /url: /reports
+                    - listitem [ref=e62]:
+                      - link "Natural Language Query" [ref=e63] [cursor=pointer]:
+                        - /url: /nlq
+            - listitem [ref=e64]:
+              - generic [ref=e65]:
+                - button "Data Sources" [expanded] [ref=e69] [cursor=pointer]:
+                  - generic [ref=e71]:
+                    - img
+                  - generic [ref=e72]: Data Sources
+                - group "Data Sources" [ref=e73]:
+                  - list [ref=e74]:
+                    - listitem [ref=e75]:
+                      - link "Data Sources" [ref=e76] [cursor=pointer]:
+                        - /url: /datasources
+                    - listitem [ref=e77]:
+                      - link "Datasets" [ref=e78] [cursor=pointer]:
+                        - /url: /datasets
+                    - listitem [ref=e79]:
+                      - link "ETL Designer" [ref=e80] [cursor=pointer]:
+                        - /url: /etl
+            - listitem [ref=e81]:
+              - generic [ref=e82]:
+                - button "Settings" [expanded] [ref=e86] [cursor=pointer]:
+                  - generic [ref=e88]:
+                    - img
+                  - generic [ref=e89]: Settings
+                - group "Settings" [ref=e90]:
+                  - list [ref=e91]:
+                    - listitem [ref=e92]:
+                      - link "Settings" [ref=e93] [cursor=pointer]:
+                        - /url: /settings
+    - group [ref=e99]:
+      - generic [ref=e101]:
+        - img
+      - generic [ref=e102]:
+        - generic [ref=e103]: 加载失败
+        - generic [ref=e104]:
+          - text: Request failed with status code 500
+          - button "重试" [ref=e106] [cursor=pointer]
+```

@@ -1,126 +1,205 @@
-# InsightFlow BI 平台 - 项目初始化指南
+# InsightFlow BI 平台 - 快速开始指南
+
+> 完整开发环境配置请参阅 [DEVELOPMENT.md](./DEVELOPMENT.md)
+
+## 一分钟快速启动
+
+```bash
+# 1. 克隆项目
+git clone https://github.com/insightflow/bi-platform.git
+cd bi-platform
+
+# 2. 复制环境配置
+cp .env.example .env
+
+# 3. 一键启动开发环境
+make setup    # 首次运行，安装依赖
+make dev      # 启动后端 + 前端
+```
+
+启动后访问：
+- 前端应用（Vite 开发）：http://localhost:5173
+- 后端 API（API Gateway）：http://localhost:8080/api/v1
+
+---
 
 ## 环境要求
 
-### 开发环境
+| 软件 | 版本要求 | 安装命令 |
+|------|----------|----------|
+| **Rust** | 1.82+ | `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh` |
+| **Node.js** | 18+ | `nvm install 18` |
+| **Docker** | 24+ | 官网下载 Docker Desktop |
+| **Docker Compose** | 2.20+ | 随 Docker Desktop 安装 |
 
-- **Rust**: 1.82+ (支持 edition 2024)
-- **Node.js**: 18+
-- **PostgreSQL**: 15+
-- **Redis**: 7+
-- **NATS**: 2.10+
-- **Docker & Docker Compose**: 最新版本
-
-### 推荐 IDE
-
-- VS Code + rust-analyzer
-- IntelliJ IDEA + Rust 插件
-
-## 快速开始
-
-### 1. 克隆项目
+### 验证环境
 
 ```bash
-git clone https://github.com/insightflow/bi-platform.git
-cd bi-platform
+make check-deps
 ```
 
-### 2. 安装 Rust 工具链
+---
+
+## 分步启动
+
+### 1. 启动中间件（Docker 容器）
 
 ```bash
-# 安装 rustup（如果未安装）
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+# 启动所有中间件
+docker compose up -d
 
-# 确保使用最新稳定版
-rustup default stable
-rustup update
+# 或仅启动核心服务
+docker compose up -d postgres redis nats
 ```
 
-### 3. 启动基础设施服务
+**中间件服务**：
 
-使用 Docker Compose 启动依赖服务：
+| 服务 | 端口 | 用途 |
+|------|------|------|
+| PostgreSQL | 5432 | 主数据库 |
+| Redis | 6379 | 缓存 |
+| NATS | 4222 | 消息队列 |
+| ClickHouse | 8123 | 分析数据库 |
+| MinIO | 9002/9001 | 对象存储 |
+| Jaeger | 16686 | 分布式追踪 |
+| Prometheus | 9090 | 指标收集 |
+| Grafana | 3001 | 监控仪表板 |
+
+### 2. 初始化数据库
+
+> `scripts/init-db.sql` 会在 PostgreSQL 首次启动时自动执行：创建 `system` schema、基础租户表，并插入默认租户 `default`（ID: `00000000-0000-0000-0000-000000000001`）。如需重新初始化，请先执行 `make db-reset`。
 
 ```bash
-docker-compose up -d postgres redis nats
+# 运行迁移
+make db-migrate
+
+# 或手动
+cd backend && cargo run --bin migration -- up
 ```
 
-### 4. 配置环境变量
+数据样例：仓库未包含业务示例数据，建议通过前端/接口创建数据源并导入 CSV/Excel，或在 PostgreSQL 手工导入自有样例。
 
-复制示例配置并根据需要修改：
+### 3. 启动后端服务
 
 ```bash
-cp .env.example .env
+# 开发模式（热重载）
+make dev-backend
+
+# 或手动
+cd backend && cargo watch -x 'run --bin api-gateway'
 ```
 
-主要配置项：
+可执行服务：
+
+| 服务 | 说明 | 默认端口 | 启动命令 |
+|------|------|---------|---------|
+| API Gateway | 统一入口，整合认证/路由 | 8080 | `cargo run -p insightflow-api-gateway --bin api-gateway` |
+| Governance Service | 数据目录、血缘、合规 API | 8090 | `cargo run -p insightflow-governance-service` |
+
+说明：
+- 其他后端目录（auth、datasource、nlq 等）目前以库形式被网关复用，无独立可执行入口。
+- 生产模式：`cargo build --release` 后运行 `./target/release/api-gateway`，如需治理能力并行运行 `./target/release/insightflow-governance-service`。
+
+### 4. 启动前端服务
+
+```bash
+# 开发模式
+make dev-frontend
+
+# 或手动
+cd frontend && npm run dev
+```
+
+前端将在 http://localhost:5173 启动（Vite 默认端口，可通过 `VITE_PORT` 覆盖）。
+
+---
+
+## 环境配置
+
+### .env 关键配置项
 
 ```bash
 # 数据库
-DATABASE_URL=postgres://insightflow:password@localhost:5432/insightflow
+DATABASE_URL=postgresql://insightflow:insightflow_dev@localhost:5432/insightflow
+DATABASE_MAX_CONNECTIONS=20
 
 # Redis
 REDIS_URL=redis://localhost:6379
 
 # NATS
 NATS_URL=nats://localhost:4222
+NATS_HTTP_MONITOR=http://localhost:8222
 
-# JWT 密钥
-JWT_SECRET=your-secret-key-here
+# ClickHouse
+CLICKHOUSE_URL=http://localhost:8123
+CLICKHOUSE_DATABASE=insightflow
+CLICKHOUSE_USER=insightflow
+CLICKHOUSE_PASSWORD=insightflow_dev
 
-# 服务端口
-API_GATEWAY_PORT=8000
-AUTH_SERVICE_PORT=8001
-TENANT_SERVICE_PORT=8002
+# 对象存储 (MinIO / S3)
+S3_ENDPOINT=http://localhost:9002
+S3_ACCESS_KEY=insightflow
+S3_SECRET_KEY=insightflow_dev
+S3_BUCKET=insightflow
+S3_REGION=us-east-1
+
+# 追踪与日志
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+LOG_LEVEL=debug
+
+# JWT（生产环境必须修改！）
+JWT_SECRET=your-super-secret-jwt-key-change-in-production
+
+# NLQ 功能（可选）
+OPENAI_API_KEY=sk-xxx
+ANTHROPIC_API_KEY=sk-xxx
+
+# 前端调用后端
+VITE_API_BASE_URL=http://localhost:8080/api/v1
 ```
 
-### 5. 运行数据库迁移
+---
+
+## 常用命令
 
 ```bash
-# 使用 sea-orm-cli
-cargo install sea-orm-cli
-sea-orm-cli migrate up
+# 开发
+make dev              # 启动完整开发环境
+make dev-backend      # 仅启动后端
+make dev-frontend     # 仅启动前端
+
+# 构建
+make build            # 构建全部
+make build-backend    # 构建后端 (release)
+make build-frontend   # 构建前端
+
+# 测试
+make test             # 运行全部测试
+make lint             # 代码检查
+make fmt              # 格式化代码
+
+# Docker
+make docker-up        # 启动中间件
+make docker-down      # 停止中间件
+make docker-logs      # 查看日志
+
+# 数据库
+make db-migrate       # 运行迁移
+make db-reset         # 重置数据库
 ```
 
-### 6. 编译项目
+---
 
-```bash
-# 编译所有模块
-cargo build
+## 相关文档
 
-# 或只编译指定服务
-cargo build -p insightflow-api-gateway
-```
-
-### 7. 运行测试
-
-```bash
-# 运行所有测试
-cargo test
-
-# 运行特定服务测试
-cargo test -p insightflow-auth-service
-```
-
-### 8. 启动后端服务
-
-开发模式：
-
-```bash
-# 启动 API Gateway
-cargo run -p insightflow-api-gateway
-
-# 在另一个终端启动其他服务
-cargo run -p insightflow-auth-service
-cargo run -p insightflow-tenant-service
-# ... 其他服务
-```
-
-生产模式：
-
-```bash
-cargo build --release
-./target/release/api-gateway
-```
+| 文档 | 说明 |
+|------|------|
+| [DEVELOPMENT.md](./DEVELOPMENT.md) | 完整开发环境配置指南 |
+| [modules.md](./modules.md) | 微服务模块说明 |
+| [user-guide.md](./user-guide.md) | 使用手册 |
+| [sdk-guide.md](./sdk-guide.md) | 嵌入式 SDK 开发指南 |
+| [project-analysis.md](./project-analysis.md) | 项目完成度分析 |
+| [troubleshooting.md](./troubleshooting.md) | 常见问题排查 |
 
 ---
 
@@ -276,7 +355,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        target: 'http://localhost:8080',
         changeOrigin: true,
       },
     },
@@ -402,8 +481,140 @@ bi-platform/
 1. 检查 NATS 是否运行
 2. 检查 `NATS_URL` 环境变量
 
+## 嵌入式 SDK
+
+InsightFlow 提供嵌入式 SDK，允许将仪表板和图表嵌入到您的应用中。
+
+### 安装
+
+```bash
+npm install @insightflow/sdk
+```
+
+### 快速使用
+
+```tsx
+import { InsightFlowDashboard } from '@insightflow/sdk/react';
+
+function App() {
+  return (
+    <InsightFlowDashboard
+      token="your-embed-token"
+      dashboardId="dash-123"
+      theme={{ primaryColor: '#0972d3' }}
+    />
+  );
+}
+```
+
+### 构建 SDK
+
+```bash
+cd frontend
+npm run build:sdk
+```
+
+SDK 构建产物输出到 `dist/sdk/`，支持 ESM、CJS 和 UMD 格式。
+
+详细文档请参阅 [SDK 开发指南](./sdk-guide.md)。
+
+---
+
+## 支持的数据源
+
+| 类型 | 状态 | 说明 |
+|------|------|------|
+| PostgreSQL | ✅ 完整 | 使用 sqlx 连接池 |
+| MySQL | ✅ 完整 | 使用 sqlx 连接池 |
+| ClickHouse | ✅ 完整 | 使用 HTTP API |
+| SQL Server | ✅ 完整 | 使用 tiberius |
+| Snowflake | ✅ 完整 | 使用 REST API |
+| BigQuery | ✅ 完整 | 使用 REST API + OAuth2 |
+| Oracle | ✅ 完整 | 使用 sqlplus |
+| 文件 | ✅ 完整 | CSV/TSV/JSON/JSONL/Excel |
+| REST API | ✅ 完整 | 支持多种认证和分页 |
+| GraphQL | ✅ 完整 | 支持内省和查询 |
+
+### REST API 连接器
+
+支持的认证方式：
+- Basic Auth
+- Bearer Token
+- API Key（Header/Query）
+- OAuth2 Client Credentials
+
+支持的分页方式：
+- Offset 分页
+- Cursor 分页
+- Link Header 分页（RFC 5988）
+
+### GraphQL 连接器
+
+支持的功能：
+- GraphQL 查询执行
+- 变量传递
+- Schema 内省
+- 认证（Bearer/API Key/Basic）
+
+---
+
+## 协作功能
+
+### 分享
+
+支持将仪表板分享给其他用户：
+- 查看权限
+- 编辑权限
+- 管理权限
+- 分享链接（可设置有效期）
+
+### 评论
+
+支持在仪表板和 Widget 上添加评论：
+- 线程式评论
+- @提及用户
+- Markdown 格式
+
+### 通知
+
+实时通知功能：
+- WebSocket 推送
+- 浏览器通知
+- 邮件通知（可配置）
+
+### 告警
+
+数据告警功能：
+- 阈值告警
+- 变化率告警
+- 自定义告警规则
+
+---
+
+## 权限管理
+
+### 角色管理
+
+- 创建自定义角色
+- 分配权限到角色
+- 角色继承
+
+### 权限类型
+
+| 资源类型 | 支持的操作 |
+|----------|-----------|
+| 仪表板 | 查看、编辑、删除、分享 |
+| 数据源 | 查看、创建、编辑、删除 |
+| 数据集 | 查看、创建、编辑、删除 |
+| 报表 | 查看、创建、编辑、删除、调度 |
+| 用户 | 查看、创建、编辑、删除 |
+| 角色 | 查看、创建、编辑、删除 |
+
+---
+
 ## 下一步
 
 - 阅读 [模块介绍](./modules.md) 了解各服务功能
 - 阅读 [使用手册](./user-guide.md) 了解 API 使用方法
+- 阅读 [SDK 开发指南](./sdk-guide.md) 了解嵌入式分析
 - 阅读 [问题排查指南](./troubleshooting.md) 解决常见问题

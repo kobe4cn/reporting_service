@@ -279,11 +279,16 @@ export const widgetService = {
   /**
    * 获取图表 Widget 数据（供 ChartWidget 组件使用）
    * 封装了数据获取和转换逻辑
+   * @param widgetId Widget ID
+   * @param datasetId 数据集 ID
+   * @param config 配置
+   * @param filters 筛选条件（来自仪表板全局筛选器）
    */
   getChartWidgetData: async (
     widgetId: string,
     datasetId?: string,
-    config?: unknown
+    config?: unknown,
+    filters?: Record<string, unknown>
   ): Promise<{
     xAxisData?: string[];
     yAxisData?: string[];
@@ -303,6 +308,7 @@ export const widgetService = {
     const result = await apiClient.post<QueryResult>(`${BASE_PATH}/chart/data`, {
       datasetId,
       config,
+      filters,
     });
 
     // 转换 QueryResult 为图表数据格式
@@ -326,11 +332,16 @@ export const widgetService = {
 
   /**
    * 获取表格 Widget 数据（供 TableWidget 组件使用）
+   * @param widgetId Widget ID
+   * @param datasetId 数据集 ID
+   * @param config 配置
+   * @param filters 筛选条件（来自仪表板全局筛选器）
    */
   getTableWidgetData: async (
     widgetId: string,
     datasetId?: string,
-    config?: unknown
+    config?: unknown,
+    filters?: Record<string, unknown>
   ): Promise<Record<string, unknown>[]> => {
     if (!datasetId) {
       return [];
@@ -343,6 +354,7 @@ export const widgetService = {
     }>(`${BASE_PATH}/table/data`, {
       datasetId,
       config,
+      filters,
     });
 
     // 转换为对象数组格式
@@ -360,11 +372,16 @@ export const widgetService = {
 
   /**
    * 获取 KPI Widget 数据（供 KPIWidget 组件使用）
+   * @param widgetId Widget ID
+   * @param datasetId 数据集 ID
+   * @param config 配置
+   * @param filters 筛选条件（来自仪表板全局筛选器）
    */
   getKPIWidgetData: async (
     widgetId: string,
     datasetId?: string,
-    config?: unknown
+    config?: unknown,
+    filters?: Record<string, unknown>
   ): Promise<{
     value: number;
     previousValue?: number;
@@ -387,6 +404,7 @@ export const widgetService = {
     }>(`${BASE_PATH}/kpi/data`, {
       datasetId,
       config,
+      filters,
     });
 
     let trend: 'up' | 'down' | 'stable' = 'stable';

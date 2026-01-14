@@ -3,7 +3,7 @@
  * 对应后端: backend/shared/domain/src/entities/dataset.rs
  */
 
-import type { BaseEntity, Status } from './common';
+import type { BaseEntity, DatasetBuildStatus } from './common';
 import type { AggregationType } from './chart';
 
 // 数据类型
@@ -39,8 +39,8 @@ export type RelationshipType =
   | 'many_to_one'
   | 'many_to_many';
 
-// 数据集状态
-export type DatasetStatus = Status;
+// 数据集状态（包含构建状态）
+export type DatasetStatus = DatasetBuildStatus;
 
 // 数据集实体
 export interface Dataset extends BaseEntity {
@@ -52,6 +52,11 @@ export interface Dataset extends BaseEntity {
   lastRefreshAt?: string;
   refreshSchedule?: RefreshSchedule;
   tags?: string[];
+  // 发布相关字段
+  isPublished: boolean;
+  publishedAt?: string;
+  publishedBy?: string;
+  currentVersion: number;
 }
 
 // 数据集 Schema 配置
@@ -197,6 +202,10 @@ export interface UpdateDatasetRequest {
   name?: string;
   description?: string;
   tags?: string[];
+  // Schema 配置更新
+  schemaConfig?: Partial<DatasetSchemaConfig>;
+  // 刷新调度
+  refreshSchedule?: RefreshSchedule;
 }
 
 // 添加字段请求

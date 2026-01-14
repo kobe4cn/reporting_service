@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": true,
+    "declarationDir": "./dist/sdk",
+    "emitDeclarationOnly": true,
+    "rootDir": "./src/sdk",
+    "outDir": "./dist/sdk"
+  },
+  "include": [
+    "src/sdk/**/*.ts",
+    "src/sdk/**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx"
+  ]
+}

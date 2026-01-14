@@ -91,6 +91,8 @@
 //! ```
 
 pub mod generator;
+pub mod glossary;
+pub mod glossary_handlers;
 pub mod handlers;
 pub mod llm;
 pub mod models;
@@ -99,6 +101,7 @@ pub mod repositories;
 pub mod services;
 
 pub use handlers::{create_router, AppState};
+pub use glossary::*;
 pub use llm::{
     create_llm_client, ChatMessage, ChatRequest, ChatResponse, FinishReason, LlmClient, LlmError,
     MessageRole, ModelInfo, PromptBuilder, ResponseFormat, TokenUsage,

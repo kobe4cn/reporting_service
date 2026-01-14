@@ -65,7 +65,7 @@ impl TenantService {
         }
 
         // 创建租户记录
-        let tenant_id = Uuid::new_v4().to_string();
+        let tenant_id = Uuid::new_v4();
         let now = Utc::now();
 
         let quotas = match params.plan {
@@ -122,7 +122,8 @@ impl TenantService {
 
     /// 获取租户
     pub async fn get_tenant(&self, id: &str) -> Result<TenantModel, TenantServiceError> {
-        TenantEntity::find_by_id(id)
+        let uuid = Uuid::parse_str(id).map_err(|_| TenantServiceError::NotFound)?;
+        TenantEntity::find_by_id(uuid)
             .one(self.db.as_ref())
             .await?
             .ok_or(TenantServiceError::NotFound)

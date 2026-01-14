@@ -1,6 +1,6 @@
 /**
  * 数据源列表页面
- * 管理数据源连接
+ * 管理数据源连接 - 支持多种数据源类型（数据库、文件、API、流等）
  */
 
 import React, { useState, useCallback } from 'react';
@@ -12,16 +12,13 @@ import {
   Table,
   TextFilter,
   Pagination,
-  Badge,
   Modal,
   FormField,
   Input,
-  Select,
-  Form,
-  ColumnLayout,
   Spinner,
   Alert,
   StatusIndicator,
+  Textarea,
 } from '@cloudscape-design/components';
 import {
   useDataSources,
@@ -31,31 +28,37 @@ import {
   useTestConnection,
   useTestNewConnection,
 } from '@/hooks';
-import type { DataSource, DataSourceType } from '@/types';
-
-// 数据源类型选项
-const DATA_SOURCE_TYPES: Array<{ value: DataSourceType; label: string }> = [
-  { value: 'postgresql', label: 'PostgreSQL' },
-  { value: 'mysql', label: 'MySQL' },
-  { value: 'clickhouse', label: 'ClickHouse' },
-  { value: 'bigquery', label: 'Google BigQuery' },
-  { value: 'snowflake', label: 'Snowflake' },
-  { value: 'redshift', label: 'Amazon Redshift' },
-  { value: 'csv', label: 'CSV File' },
-  { value: 'rest_api', label: 'REST API' },
-];
-
-// 默认端口
-const DEFAULT_PORTS: Partial<Record<DataSourceType, number>> = {
-  postgresql: 5432,
-  mysql: 3306,
-  clickhouse: 8123,
-  bigquery: 443,
-  snowflake: 443,
-  redshift: 5439,
-};
+import type { DataSource, DataSourceType, ConnectionConfig, TestConnectionResult } from '@/types';
+import DataSourceConnectorForm, {
+  createDefaultDatabaseConfig,
+  createDefaultFileConfig,
+  createDefaultApiConfig,
+  createDefaultWarehouseConfig,
+  createDefaultStreamConfig,
+  getSourceCategory,
+} from '@/components/datasource/DataSourceConnectorForm';
+import DataSourceTypeSelector from '@/components/datasource/DataSourceTypeSelector';
 
 const PAGE_SIZE = 10;
+
+// 根据数据源类型创建默认配置
+function createDefaultConfig(sourceType: DataSourceType): ConnectionConfig {
+  const category = getSourceCategory(sourceType);
+  switch (category) {
+    case 'database':
+      return createDefaultDatabaseConfig();
+    case 'warehouse':
+      return createDefaultWarehouseConfig();
+    case 'file':
+      return createDefaultFileConfig();
+    case 'api':
+      return createDefaultApiConfig();
+    case 'stream':
+      return createDefaultStreamConfig();
+    default:
+      return createDefaultDatabaseConfig();
+  }
+}
 
 export default function DataSourceListPage() {
   const [filterText, setFilterText] = useState('');
@@ -66,19 +69,16 @@ export default function DataSourceListPage() {
   const [editingSource, setEditingSource] = useState<DataSource | null>(null);
 
   // 表单状态
-  const [formType, setFormType] = useState<{ value: DataSourceType; label: string } | null>(null);
+  const [formSourceType, setFormSourceType] = useState<DataSourceType | null>(null);
   const [formName, setFormName] = useState('');
-  const [formHost, setFormHost] = useState('');
-  const [formPort, setFormPort] = useState('');
-  const [formUsername, setFormUsername] = useState('');
-  const [formPassword, setFormPassword] = useState('');
-  const [formDatabase, setFormDatabase] = useState('');
+  const [formDescription, setFormDescription] = useState('');
+  const [formConnectionConfig, setFormConnectionConfig] = useState<ConnectionConfig | null>(null);
 
   // 删除确认
   const [deleteTarget, setDeleteTarget] = useState<DataSource | null>(null);
 
   // 测试连接结果
-  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [testResult, setTestResult] = useState<TestConnectionResult | null>(null);
 
   // API Hooks
   const {
@@ -100,13 +100,10 @@ export default function DataSourceListPage() {
 
   // 重置表单
   const resetForm = useCallback(() => {
-    setFormType(null);
+    setFormSourceType(null);
     setFormName('');
-    setFormHost('');
-    setFormPort('');
-    setFormUsername('');
-    setFormPassword('');
-    setFormDatabase('');
+    setFormDescription('');
+    setFormConnectionConfig(null);
     setTestResult(null);
   }, []);
 
@@ -120,56 +117,49 @@ export default function DataSourceListPage() {
   // 打开编辑对话框
   const handleOpenEdit = useCallback((source: DataSource) => {
     setEditingSource(source);
-    setFormType(DATA_SOURCE_TYPES.find((t) => t.value === source.sourceType) || null);
+    setFormSourceType(source.sourceType);
     setFormName(source.name);
-    const config = source.connectionConfig as { host?: string; port?: number; username?: string; database?: string } | undefined;
-    setFormHost(config?.host || '');
-    setFormPort(String(config?.port || ''));
-    setFormUsername(config?.username || '');
-    setFormPassword('');
-    setFormDatabase(config?.database || '');
+    setFormDescription(source.description || '');
+    setFormConnectionConfig(source.connectionConfig);
     setTestResult(null);
     setShowCreateModal(true);
   }, []);
 
+  // 处理数据源类型变更
+  const handleSourceTypeChange = useCallback((sourceType: DataSourceType) => {
+    setFormSourceType(sourceType);
+    setFormConnectionConfig(createDefaultConfig(sourceType));
+    setTestResult(null);
+  }, []);
+
   // 测试连接
   const handleTestConnection = useCallback(async () => {
-    if (!formType) return;
+    if (!formSourceType || !formConnectionConfig) return;
 
     try {
       setTestResult(null);
       const result = await testNewMutation.mutateAsync({
-        sourceType: formType.value,
-        connectionConfig: {
-          type: 'database',
-          host: formHost,
-          port: parseInt(formPort) || DEFAULT_PORTS[formType.value] || 5432,
-          username: formUsername,
-          password: formPassword,
-          database: formDatabase,
-        },
+        sourceType: formSourceType,
+        connectionConfig: formConnectionConfig,
       });
-      setTestResult({ success: result.success, message: result.message || '连接成功' });
+      setTestResult(result);
     } catch (err: any) {
-      setTestResult({ success: false, message: err.message || '连接失败' });
+      setTestResult({
+        success: false,
+        message: err.message || '连接失败',
+      });
     }
-  }, [formType, formHost, formPort, formUsername, formPassword, formDatabase, testNewMutation]);
+  }, [formSourceType, formConnectionConfig, testNewMutation]);
 
   // 保存数据源
   const handleSave = useCallback(async () => {
-    if (!formType || !formName.trim()) return;
+    if (!formSourceType || !formName.trim() || !formConnectionConfig) return;
 
     const data = {
       name: formName,
-      sourceType: formType.value,
-      connectionConfig: {
-        type: 'database' as const,
-        host: formHost,
-        port: parseInt(formPort) || DEFAULT_PORTS[formType.value] || 5432,
-        username: formUsername,
-        password: formPassword || undefined,
-        database: formDatabase,
-      },
+      description: formDescription || undefined,
+      sourceType: formSourceType,
+      connectionConfig: formConnectionConfig,
     };
 
     try {
@@ -181,20 +171,20 @@ export default function DataSourceListPage() {
       setShowCreateModal(false);
       resetForm();
       refetch();
-    } catch (err) {
-      console.error('保存数据源失败:', err);
+    } catch (err: any) {
+      setTestResult({
+        success: false,
+        message: err.message || '保存失败',
+      });
     }
   }, [
-    editingSource,
-    formType,
+    formSourceType,
     formName,
-    formHost,
-    formPort,
-    formUsername,
-    formPassword,
-    formDatabase,
-    createMutation,
+    formDescription,
+    formConnectionConfig,
+    editingSource,
     updateMutation,
+    createMutation,
     resetForm,
     refetch,
   ]);
@@ -208,7 +198,7 @@ export default function DataSourceListPage() {
       setDeleteTarget(null);
       refetch();
     } catch (err) {
-      console.error('删除数据源失败:', err);
+      console.error('Delete failed:', err);
     }
   }, [deleteTarget, deleteMutation, refetch]);
 
@@ -219,21 +209,25 @@ export default function DataSourceListPage() {
         await testMutation.mutateAsync(source.id);
         refetch();
       } catch (err) {
-        console.error('测试连接失败:', err);
+        console.error('Test connection failed:', err);
       }
     },
     [testMutation, refetch]
   );
 
-  // 获取状态徽章
+  // 获取状态徽章 - 与后端 DataSourceStatus 枚举对应
   const getStatusBadge = (status: string) => {
     switch (status) {
+      case 'connected':
       case 'active':
         return <StatusIndicator type="success">已连接</StatusIndicator>;
+      case 'disconnected':
       case 'inactive':
         return <StatusIndicator type="stopped">未连接</StatusIndicator>;
       case 'error':
         return <StatusIndicator type="error">错误</StatusIndicator>;
+      case 'pending':
+        return <StatusIndicator type="pending">待验证</StatusIndicator>;
       default:
         return <StatusIndicator type="pending">未知</StatusIndicator>;
     }
@@ -248,7 +242,7 @@ export default function DataSourceListPage() {
     return (
       <Box textAlign="center" padding="xxl">
         <Spinner size="large" />
-        <Box margin={{ top: 's' }}>加载数据源列表...</Box>
+        <Box padding="s">加载中...</Box>
       </Box>
     );
   }
@@ -257,26 +251,51 @@ export default function DataSourceListPage() {
   if (error) {
     return (
       <Alert type="error" header="加载失败">
-        {error.message || '无法加载数据源列表'}
-        <Box margin={{ top: 's' }}>
+        {(error as Error).message || '无法加载数据源列表'}
+        <Box padding={{ top: 's' }}>
           <Button onClick={() => refetch()}>重试</Button>
         </Box>
       </Alert>
     );
   }
 
+  // 获取数据源类型显示名称
+  const getSourceTypeName = (type: string) => {
+    const typeNames: Record<string, string> = {
+      postgresql: 'PostgreSQL',
+      mysql: 'MySQL',
+      sqlserver: 'SQL Server',
+      oracle: 'Oracle',
+      sqlite: 'SQLite',
+      bigquery: 'BigQuery',
+      snowflake: 'Snowflake',
+      redshift: 'Redshift',
+      databricks: 'Databricks',
+      clickhouse: 'ClickHouse',
+      csv: 'CSV',
+      excel: 'Excel',
+      json: 'JSON',
+      parquet: 'Parquet',
+      rest_api: 'REST API',
+      graphql: 'GraphQL',
+      kafka: 'Kafka',
+      kinesis: 'Kinesis',
+    };
+    return typeNames[type] || type;
+  };
+
   return (
     <SpaceBetween size="l">
       <Header
         variant="h1"
-        description="连接和管理您的数据源"
+        description="管理数据源连接，支持数据库、文件、API、流数据等多种类型"
         actions={
           <Button variant="primary" onClick={handleOpenCreate}>
             添加数据源
           </Button>
         }
       >
-        数据源
+        数据源管理
       </Header>
 
       <Table
@@ -290,17 +309,7 @@ export default function DataSourceListPage() {
           {
             id: 'type',
             header: '类型',
-            cell: (item) => (
-              <Badge>
-                {DATA_SOURCE_TYPES.find((t) => t.value === item.sourceType)?.label || item.sourceType}
-              </Badge>
-            ),
-            sortingField: 'sourceType',
-          },
-          {
-            id: 'host',
-            header: '主机',
-            cell: (item) => (item.connectionConfig as { host?: string } | undefined)?.host || '-',
+            cell: (item) => getSourceTypeName(item.sourceType),
           },
           {
             id: 'status',
@@ -308,11 +317,16 @@ export default function DataSourceListPage() {
             cell: (item) => getStatusBadge(item.status),
           },
           {
+            id: 'description',
+            header: '描述',
+            cell: (item) => item.description || '-',
+          },
+          {
             id: 'lastSync',
             header: '最后同步',
             cell: (item) =>
               item.lastSyncAt
-                ? new Date(item.lastSyncAt).toLocaleString()
+                ? new Date(item.lastSyncAt).toLocaleString('zh-CN')
                 : '-',
           },
           {
@@ -320,17 +334,17 @@ export default function DataSourceListPage() {
             header: '操作',
             cell: (item) => (
               <SpaceBetween direction="horizontal" size="xs">
-                <Button variant="link" onClick={() => handleOpenEdit(item)}>
-                  编辑
-                </Button>
                 <Button
-                  variant="link"
+                  variant="inline-link"
                   onClick={() => handleTestExisting(item)}
                   loading={testMutation.isPending}
                 >
                   测试
                 </Button>
-                <Button variant="link" onClick={() => setDeleteTarget(item)}>
+                <Button variant="inline-link" onClick={() => handleOpenEdit(item)}>
+                  编辑
+                </Button>
+                <Button variant="inline-link" onClick={() => setDeleteTarget(item)}>
                   删除
                 </Button>
               </SpaceBetween>
@@ -338,40 +352,39 @@ export default function DataSourceListPage() {
           },
         ]}
         items={dataSources}
+        loading={isLoading}
+        loadingText="加载数据源..."
+        empty={
+          <Box textAlign="center" color="inherit">
+            <b>暂无数据源</b>
+            <Box padding={{ bottom: 's' }} variant="p" color="inherit">
+              点击"添加数据源"创建第一个数据源连接
+            </Box>
+            <Button onClick={handleOpenCreate}>添加数据源</Button>
+          </Box>
+        }
         filter={
           <TextFilter
             filteringText={filterText}
+            onChange={({ detail }) => setFilterText(detail.filteringText)}
             filteringPlaceholder="搜索数据源..."
-            onChange={({ detail }) => {
-              setFilterText(detail.filteringText);
-              setCurrentPage(1);
-            }}
           />
         }
         pagination={
-          <Pagination
-            currentPageIndex={currentPage}
-            pagesCount={pageCount || 1}
-            onChange={({ detail }) => setCurrentPage(detail.currentPageIndex)}
-          />
-        }
-        empty={
-          <Box textAlign="center" color="inherit" padding="l">
-            <SpaceBetween size="m">
-              <Box fontSize="display-l">🔌</Box>
-              <b>暂无数据源</b>
-              <Box color="text-body-secondary">
-                连接您的第一个数据源开始使用
-              </Box>
-              <Button onClick={handleOpenCreate}>添加数据源</Button>
-            </SpaceBetween>
-          </Box>
+          pageCount > 1 && (
+            <Pagination
+              currentPageIndex={currentPage}
+              pagesCount={pageCount}
+              onChange={({ detail }) => setCurrentPage(detail.currentPageIndex)}
+            />
+          )
         }
       />
 
-      {/* 创建/编辑对话框 */}
+      {/* 创建/编辑数据源对话框 */}
       <Modal
         visible={showCreateModal}
+        size="large"
         onDismiss={() => {
           setShowCreateModal(false);
           resetForm();
@@ -390,17 +403,10 @@ export default function DataSourceListPage() {
                 取消
               </Button>
               <Button
-                onClick={handleTestConnection}
-                loading={testNewMutation.isPending}
-                disabled={!formType}
-              >
-                测试连接
-              </Button>
-              <Button
                 variant="primary"
                 onClick={handleSave}
                 loading={createMutation.isPending || updateMutation.isPending}
-                disabled={!formType || !formName.trim()}
+                disabled={!formSourceType || !formName.trim() || !formConnectionConfig}
               >
                 {editingSource ? '保存' : '创建'}
               </Button>
@@ -408,80 +414,73 @@ export default function DataSourceListPage() {
           </Box>
         }
       >
-        <Form>
-          <SpaceBetween size="l">
-            {testResult && (
-              <Alert type={testResult.success ? 'success' : 'error'}>
-                {testResult.message}
-              </Alert>
-            )}
+        <SpaceBetween size="l">
+          {/* 错误提示 */}
+          {testResult && !testResult.success && (
+            <Alert type="error">{testResult.message}</Alert>
+          )}
 
-            <FormField label="数据源类型" description="选择要连接的数据库类型">
-              <Select
-                selectedOption={formType}
-                onChange={({ detail }) => {
-                  const option = detail.selectedOption as { value: DataSourceType; label: string };
-                  setFormType(option);
-                  setFormPort(String(DEFAULT_PORTS[option.value]));
-                }}
-                options={DATA_SOURCE_TYPES}
-                placeholder="选择数据源类型"
+          {/* 步骤1: 选择数据源类型 */}
+          {!editingSource && !formSourceType && (
+            <DataSourceTypeSelector
+              selectedType={formSourceType || undefined}
+              onSelect={handleSourceTypeChange}
+            />
+          )}
+
+          {/* 步骤2: 配置数据源 */}
+          {formSourceType && formConnectionConfig && (
+            <SpaceBetween size="l">
+              {/* 基本信息 */}
+              <SpaceBetween size="m">
+                <FormField label="数据源名称" description="为数据源设置一个易于识别的名称">
+                  <Input
+                    value={formName}
+                    onChange={({ detail }) => setFormName(detail.value)}
+                    placeholder="例如：生产数据库、用户行为日志"
+                  />
+                </FormField>
+
+                <FormField label="描述" description="可选，添加数据源的用途说明">
+                  <Textarea
+                    value={formDescription}
+                    onChange={({ detail }) => setFormDescription(detail.value)}
+                    placeholder="描述这个数据源的用途..."
+                    rows={2}
+                  />
+                </FormField>
+              </SpaceBetween>
+
+              {/* 连接配置表单 - 根据类型动态显示 */}
+              <DataSourceConnectorForm
+                sourceType={formSourceType}
+                config={formConnectionConfig}
+                onChange={setFormConnectionConfig}
+                onTest={handleTestConnection}
+                testResult={testResult}
+                isLoading={testNewMutation.isPending}
               />
-            </FormField>
 
-            <FormField label="名称" description="为数据源设置一个易于识别的名称">
-              <Input
-                value={formName}
-                onChange={({ detail }) => setFormName(detail.value)}
-                placeholder="输入数据源名称"
-              />
-            </FormField>
-
-            <ColumnLayout columns={2}>
-              <FormField label="主机">
-                <Input
-                  value={formHost}
-                  onChange={({ detail }) => setFormHost(detail.value)}
-                  placeholder="主机名或 IP 地址"
-                />
-              </FormField>
-              <FormField label="端口">
-                <Input
-                  value={formPort}
-                  onChange={({ detail }) => setFormPort(detail.value)}
-                  placeholder="端口号"
-                  type="number"
-                />
-              </FormField>
-            </ColumnLayout>
-
-            <ColumnLayout columns={2}>
-              <FormField label="用户名">
-                <Input
-                  value={formUsername}
-                  onChange={({ detail }) => setFormUsername(detail.value)}
-                  placeholder="数据库用户名"
-                />
-              </FormField>
-              <FormField label="密码">
-                <Input
-                  value={formPassword}
-                  onChange={({ detail }) => setFormPassword(detail.value)}
-                  type="password"
-                  placeholder={editingSource ? '留空保持不变' : '数据库密码'}
-                />
-              </FormField>
-            </ColumnLayout>
-
-            <FormField label="数据库名">
-              <Input
-                value={formDatabase}
-                onChange={({ detail }) => setFormDatabase(detail.value)}
-                placeholder="数据库名称"
-              />
-            </FormField>
-          </SpaceBetween>
-        </Form>
+              {/* 切换类型按钮 */}
+              {!editingSource && (
+                <Box>
+                  <Button
+                    variant="link"
+                    onClick={() => {
+                      setFormSourceType(null);
+                      setFormConnectionConfig(null);
+                      setFormName('');
+                      setFormDescription('');
+                      setTestResult(null);
+                    }}
+                  >
+                    ← 返回选择其他类型
+                  </Button>
+                </Box>
+              )}
+            </SpaceBetween>
+          )}
+        </SpaceBetween>
       </Modal>
 
       {/* 删除确认对话框 */}

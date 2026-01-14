@@ -21,3 +21,26 @@ export {
 // Schema 浏览器
 export { default as SchemaBrowser } from './SchemaBrowser';
 export type { SchemaBrowserProps } from './SchemaBrowser';
+
+// 数据预览组件
+export { DataPreview } from './DataPreview';
+export type {
+  DataPreviewProps,
+  ColumnInfo,
+  ColumnStatistics,
+  PreviewRequest,
+  PreviewResponse,
+} from './DataPreview';
+
+// REST 连接器配置向导
+export { default as RestConnectorWizard } from './RestConnectorWizard';
+export type {
+  RestConnectorWizardProps,
+  RestConnectorConfig,
+  EndpointConfig,
+  RestAuthConfig,
+  PaginationConfig,
+  FieldMapping,
+  RestAuthType,
+  PaginationType,
+} from './RestConnectorWizard';

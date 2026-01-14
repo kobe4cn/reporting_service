@@ -1,6 +1,7 @@
 //! PostgreSQL 连接器
 
 use async_trait::async_trait;
+use rust_decimal::Decimal;
 use serde::Deserialize;
 use sqlx::{postgres::PgPoolOptions, Column, PgPool, Row, TypeInfo};
 
@@ -125,20 +126,41 @@ impl Connector for PostgreSQLConnector {
             .collect();
 
         // 转换行数据
+        // 按优先级尝试不同的数据类型：
+        // 1. Decimal (NUMERIC) - 优先处理，避免精度丢失
+        // 2. i64 (BIGINT, INT)
+        // 3. i32 (INT, SMALLINT)
+        // 4. f64 (DOUBLE, REAL)
+        // 5. bool (BOOLEAN)
+        // 6. String (TEXT, VARCHAR)
+        // 7. chrono 时间类型
         let result_rows: Vec<Vec<serde_json::Value>> = rows
             .iter()
             .map(|row| {
                 (0..columns.len())
                     .map(|i| {
-                        // 尝试获取不同类型的值
-                        if let Ok(v) = row.try_get::<String, _>(i) {
-                            serde_json::Value::String(v)
+                        // 先尝试 Decimal 类型（PostgreSQL NUMERIC）
+                        if let Ok(v) = row.try_get::<Decimal, _>(i) {
+                            // 将 Decimal 转换为字符串以保持精度
+                            serde_json::Value::String(v.to_string())
                         } else if let Ok(v) = row.try_get::<i64, _>(i) {
+                            serde_json::Value::Number(v.into())
+                        } else if let Ok(v) = row.try_get::<i32, _>(i) {
                             serde_json::Value::Number(v.into())
                         } else if let Ok(v) = row.try_get::<f64, _>(i) {
                             serde_json::json!(v)
+                        } else if let Ok(v) = row.try_get::<f32, _>(i) {
+                            serde_json::json!(v as f64)
                         } else if let Ok(v) = row.try_get::<bool, _>(i) {
                             serde_json::Value::Bool(v)
+                        } else if let Ok(v) = row.try_get::<String, _>(i) {
+                            serde_json::Value::String(v)
+                        } else if let Ok(v) = row.try_get::<chrono::NaiveDateTime, _>(i) {
+                            serde_json::Value::String(v.to_string())
+                        } else if let Ok(v) = row.try_get::<chrono::DateTime<chrono::Utc>, _>(i) {
+                            serde_json::Value::String(v.to_rfc3339())
+                        } else if let Ok(v) = row.try_get::<chrono::NaiveDate, _>(i) {
+                            serde_json::Value::String(v.to_string())
                         } else {
                             serde_json::Value::Null
                         }

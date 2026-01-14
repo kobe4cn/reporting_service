@@ -1,10 +1,12 @@
 import { TopNavigation as CloudscapeTopNav } from '@cloudscape-design/components';
 import { useAuthStore } from '@stores/authStore';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 export default function TopNavigation() {
   const { user, isAuthenticated, logout } = useAuthStore();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const handleSignOut = () => {
     logout();
@@ -27,22 +29,24 @@ export default function TopNavigation() {
               {
                 type: 'button',
                 iconName: 'notification',
-                title: 'Notifications',
-                ariaLabel: 'Notifications',
+                title: t('nav.notifications'),
+                ariaLabel: t('nav.notifications'),
                 badge: true,
                 disableUtilityCollapse: false,
               },
               {
                 type: 'menu-dropdown',
                 iconName: 'settings',
-                ariaLabel: 'Settings',
-                title: 'Settings',
+                ariaLabel: t('nav.settings'),
+                title: t('nav.settings'),
                 items: [
-                  { id: 'settings', text: 'Settings' },
-                  { id: 'preferences', text: 'Preferences' },
+                  { id: 'settings', text: t('nav.settings') },
+                  { id: 'preferences', text: t('settings.preferences') },
                 ],
                 onItemClick: ({ detail }) => {
                   if (detail.id === 'settings') {
+                    navigate('/settings');
+                  } else if (detail.id === 'preferences') {
                     navigate('/settings');
                   }
                 },
@@ -53,11 +57,13 @@ export default function TopNavigation() {
                 description: user?.email,
                 iconName: 'user-profile',
                 items: [
-                  { id: 'profile', text: 'Profile' },
-                  { id: 'signout', text: 'Sign out' },
+                  { id: 'profile', text: t('nav.profile') },
+                  { id: 'signout', text: t('auth.logout') },
                 ],
                 onItemClick: ({ detail }) => {
-                  if (detail.id === 'signout') {
+                  if (detail.id === 'profile') {
+                    navigate('/settings');
+                  } else if (detail.id === 'signout') {
                     handleSignOut();
                   }
                 },

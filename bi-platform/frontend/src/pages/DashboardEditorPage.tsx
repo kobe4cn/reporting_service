@@ -6,7 +6,6 @@
 import React, { useEffect, useCallback, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  AppLayout,
   Box,
   Button,
   SpaceBetween,
@@ -135,34 +134,22 @@ export default function DashboardEditorPage() {
   // 加载中状态
   if (isLoading && !isNew) {
     return (
-      <AppLayout
-        content={
-          <Box textAlign="center" padding="xxl">
-            <Spinner size="large" />
-            <Box margin={{ top: 's' }}>加载仪表板...</Box>
-          </Box>
-        }
-        navigationHide
-        toolsHide
-      />
+      <Box textAlign="center" padding="xxl">
+        <Spinner size="large" />
+        <Box margin={{ top: 's' }}>加载仪表板...</Box>
+      </Box>
     );
   }
 
   // 错误状态
   if (error && !isNew) {
     return (
-      <AppLayout
-        content={
-          <Alert type="error" header="加载失败">
-            {error.message || '无法加载仪表板数据'}
-            <Box margin={{ top: 's' }}>
-              <Button onClick={() => navigate('/dashboards')}>返回列表</Button>
-            </Box>
-          </Alert>
-        }
-        navigationHide
-        toolsHide
-      />
+      <Alert type="error" header="加载失败">
+        {error.message || '无法加载仪表板数据'}
+        <Box margin={{ top: 's' }}>
+          <Button onClick={() => navigate('/dashboards')}>返回列表</Button>
+        </Box>
+      </Alert>
     );
   }
 

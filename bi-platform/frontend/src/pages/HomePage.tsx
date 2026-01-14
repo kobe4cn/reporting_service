@@ -9,6 +9,7 @@ import {
   Button,
 } from '@cloudscape-design/components';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@stores/authStore';
 
 interface StatCardProps {
@@ -38,33 +39,34 @@ function StatCard({ title, value, description }: StatCardProps) {
 export default function HomePage() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
+  const { t } = useTranslation();
 
   const quickActions = [
     {
       id: '1',
-      title: 'Create Dashboard',
-      description: 'Build interactive dashboards with drag-and-drop widgets',
+      title: t('dashboard.create'),
+      description: t('dashboard.noWidgets'),
       href: '/dashboards',
       icon: 'dashboard',
     },
     {
       id: '2',
-      title: 'Connect Data Source',
-      description: 'Connect to databases, APIs, and file sources',
+      title: t('datasource.create'),
+      description: t('datasource.testConnection'),
       href: '/datasources',
       icon: 'database',
     },
     {
       id: '3',
-      title: 'Build Dataset',
-      description: 'Create semantic models for your data',
+      title: t('dataset.create'),
+      description: t('dataset.fields'),
       href: '/datasets',
       icon: 'table',
     },
     {
       id: '4',
-      title: 'Generate Report',
-      description: 'Create and schedule automated reports',
+      title: t('report.create'),
+      description: t('report.schedule'),
       href: '/reports',
       icon: 'file',
     },
@@ -74,21 +76,21 @@ export default function HomePage() {
     <SpaceBetween size="l">
       <Header
         variant="h1"
-        description="Your enterprise business intelligence platform"
+        description={t('home.subtitle')}
       >
-        Welcome back, {user?.name || 'User'}
+        {t('home.welcome')}, {user?.name || 'User'}
       </Header>
 
-      <Container header={<Header variant="h2">Overview</Header>}>
+      <Container header={<Header variant="h2">{t('home.quickStart')}</Header>}>
         <ColumnLayout columns={4} variant="text-grid">
-          <StatCard title="Dashboards" value={12} description="3 updated today" />
-          <StatCard title="Reports" value={28} description="5 scheduled" />
-          <StatCard title="Data Sources" value={8} description="All connected" />
-          <StatCard title="Datasets" value={15} description="2 need refresh" />
+          <StatCard title={t('home.stats.dashboards')} value={12} />
+          <StatCard title={t('home.stats.reports')} value={28} />
+          <StatCard title={t('home.stats.datasources')} value={8} />
+          <StatCard title={t('home.stats.datasets')} value={15} />
         </ColumnLayout>
       </Container>
 
-      <Header variant="h2">Quick Actions</Header>
+      <Header variant="h2">{t('home.quickStart')}</Header>
 
       <Cards
         cardDefinition={{
@@ -115,7 +117,7 @@ export default function HomePage() {
                   variant="link"
                   onClick={() => navigate(item.href)}
                 >
-                  Get started
+                  {t('common.create')}
                 </Button>
               ),
             },
@@ -125,9 +127,9 @@ export default function HomePage() {
         cardsPerRow={[{ cards: 1 }, { minWidth: 500, cards: 2 }, { minWidth: 900, cards: 4 }]}
       />
 
-      <Container header={<Header variant="h2">Recent Activity</Header>}>
+      <Container header={<Header variant="h2">{t('home.recentDashboards')}</Header>}>
         <Box color="text-body-secondary" textAlign="center" padding="l">
-          No recent activity to display
+          {t('common.noData')}
         </Box>
       </Container>
     </SpaceBetween>

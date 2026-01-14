@@ -192,70 +192,74 @@ export default function StreamingPage() {
   const loadDetailData = useCallback(async (jobId: string) => {
     setDetailLoading(true);
     try {
-      const [checkpointsRes] = await Promise.allSettled([
+      // 并行获取检查点和指标历史数据
+      const [checkpointsRes, metricsHistoryRes] = await Promise.allSettled([
         streamJobService.getCheckpoints(jobId, { limit: 20 }),
+        streamJobService.getMetricsHistory(jobId, { interval: 'minute' }),
       ]);
 
-      // 设置检查点数据（后端返回的检查点数据结构较简单，需要补充模拟数据）
+      // 设置检查点数据
       if (checkpointsRes.status === 'fulfilled') {
-        const checkpoints: CheckpointInfo[] = checkpointsRes.value.map((cp, index) => ({
+        const checkpoints: CheckpointInfo[] = checkpointsRes.value.map((cp) => ({
           id: cp.id,
           timestamp: cp.timestamp,
           status: 'completed' as CheckpointInfo['status'],
-          duration: Math.floor(Math.random() * 5000),
-          size: Math.floor(Math.random() * 10000000),
-          alignmentDuration: Math.floor(Math.random() * 1000),
+          duration: cp.duration || 0,
+          size: cp.size || 0,
+          alignmentDuration: 0,
           triggerType: 'periodic' as CheckpointInfo['triggerType'],
         }));
         setCheckpointData(checkpoints);
       } else {
-        // 生成模拟的检查点数据
-        const now = Date.now();
-        const mockCheckpoints: CheckpointInfo[] = Array.from({ length: 10 }, (_, i) => ({
-          id: `cp-${i}`,
-          timestamp: new Date(now - (10 - i) * 60000).toISOString(),
-          status: Math.random() > 0.1 ? 'completed' : 'failed',
-          duration: Math.floor(Math.random() * 5000),
-          size: Math.floor(Math.random() * 10000000),
-          alignmentDuration: Math.floor(Math.random() * 1000),
-          triggerType: 'periodic' as CheckpointInfo['triggerType'],
-        }));
-        setCheckpointData(mockCheckpoints);
+        setCheckpointData([]);
       }
 
-      // 生成模拟的吞吐量数据（实际项目中应从 getMetricsHistory 获取）
-      const now = Date.now();
-      const mockThroughput: ThroughputDataPoint[] = Array.from({ length: 60 }, (_, i) => ({
-        timestamp: new Date(now - (60 - i) * 1000).toISOString(),
-        messagesPerSecond: Math.random() * 10000 + 5000,
-        bytesPerSecond: Math.random() * 10000000 + 5000000,
-        recordsProcessed: Math.floor(Math.random() * 100000),
-      }));
-      setThroughputData(mockThroughput);
+      // 从指标历史数据构建图表数据
+      if (metricsHistoryRes.status === 'fulfilled' && metricsHistoryRes.value.length > 0) {
+        const history = metricsHistoryRes.value;
 
-      // 生成模拟的延迟数据
-      const mockLatency: LatencyDataPoint[] = Array.from({ length: 60 }, (_, i) => ({
-        timestamp: new Date(now - (60 - i) * 1000).toISOString(),
-        p50: Math.random() * 40 + 8,
-        p90: Math.random() * 80 + 30,
-        p99: Math.random() * 120 + 50,
-        avg: Math.random() * 50 + 10,
-        max: Math.random() * 200 + 80,
-      }));
-      setLatencyData(mockLatency);
+        // 转换为吞吐量数据
+        const throughput: ThroughputDataPoint[] = history.map((h) => ({
+          timestamp: h.timestamp,
+          messagesPerSecond: h.throughput || 0,
+          bytesPerSecond: (h.throughput || 0) * 1000, // 估算
+          recordsProcessed: h.messagesOut || 0,
+        }));
+        setThroughputData(throughput);
 
-      // 生成模拟的背压数据
-      const levels: BackpressureLevel[] = ['none', 'low', 'medium', 'high', 'critical'];
-      const mockBackpressure: BackpressureDataPoint[] = Array.from({ length: 60 }, (_, i) => ({
-        timestamp: new Date(now - (60 - i) * 1000).toISOString(),
-        level: levels[Math.floor(Math.random() * 3)] as BackpressureLevel,
-        bufferUsagePercent: Math.random() * 60,
-        pendingRecords: Math.floor(Math.random() * 10000),
-        blockedTime: Math.floor(Math.random() * 100),
-      }));
-      setBackpressureData(mockBackpressure);
+        // 转换为延迟数据（后端只提供平均延迟，其他百分位数为估算值）
+        const latency: LatencyDataPoint[] = history.map((h) => ({
+          timestamp: h.timestamp,
+          p50: (h.latencyMs || 0) * 0.8,
+          p90: (h.latencyMs || 0) * 1.2,
+          p99: (h.latencyMs || 0) * 1.5,
+          avg: h.latencyMs || 0,
+          max: (h.latencyMs || 0) * 2,
+        }));
+        setLatencyData(latency);
+
+        // 转换为背压数据
+        const backpressure: BackpressureDataPoint[] = history.map((h) => ({
+          timestamp: h.timestamp,
+          level: getBackpressureLevelFromValue(h.backpressure),
+          bufferUsagePercent: (h.backpressure || 0) * 100,
+          pendingRecords: 0,
+          blockedTime: 0,
+        }));
+        setBackpressureData(backpressure);
+      } else {
+        // 无历史数据时清空图表
+        setThroughputData([]);
+        setLatencyData([]);
+        setBackpressureData([]);
+      }
     } catch (err) {
       console.error('加载详情数据失败', err);
+      // 发生错误时清空数据
+      setCheckpointData([]);
+      setThroughputData([]);
+      setLatencyData([]);
+      setBackpressureData([]);
     } finally {
       setDetailLoading(false);
     }

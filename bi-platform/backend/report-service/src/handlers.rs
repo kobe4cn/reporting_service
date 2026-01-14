@@ -5,17 +5,17 @@
 use std::sync::Arc;
 
 use axum::{
+    Json, Router,
     extract::{Path, Query, State},
     http::StatusCode,
     response::IntoResponse,
     routing::{delete, get, post, put},
-    Json, Router,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    ExportFormat, ExecutionTrigger, Report, ReportConfig, ReportStatus, ReportTemplate,
-    ReportType, Subscription, SubscriptionChannel,
+    ExecutionTrigger, ExportFormat, Report, ReportConfig, ReportStatus, ReportTemplate, ReportType,
+    Subscription, SubscriptionChannel,
 };
 use crate::repositories::ReportSearchQuery;
 use crate::services::{ReportService, ReportStats, ServiceError};
@@ -97,32 +97,35 @@ pub fn create_router(state: Arc<AppState>) -> Router {
         // 报表管理
         .route("/reports", post(create_report))
         .route("/reports", get(list_reports))
-        .route("/reports/:id", get(get_report))
-        .route("/reports/:id", put(update_report))
-        .route("/reports/:id", delete(delete_report))
-        .route("/reports/:id/status", put(update_report_status))
-        .route("/reports/:id/stats", get(get_report_stats))
+        .route("/reports/{id}", get(get_report))
+        .route("/reports/{id}", put(update_report))
+        .route("/reports/{id}", delete(delete_report))
+        .route("/reports/{id}/status", put(update_report_status))
+        .route("/reports/{id}/stats", get(get_report_stats))
         // 报表执行
-        .route("/reports/:id/execute", post(execute_report))
-        .route("/reports/:id/executions", get(get_report_executions))
+        .route("/reports/{id}/execute", post(execute_report))
+        .route("/reports/{id}/executions", get(get_report_executions))
         .route("/executions", get(get_recent_executions))
-        .route("/executions/:id", get(get_execution))
-        .route("/executions/:id/cancel", post(cancel_execution))
+        .route("/executions/{id}", get(get_execution))
+        .route("/executions/{id}/cancel", post(cancel_execution))
         // 模板管理
         .route("/templates", post(create_template))
         .route("/templates", get(list_templates))
-        .route("/templates/:id", get(get_template))
-        .route("/templates/:id", put(update_template))
-        .route("/templates/:id", delete(delete_template))
+        .route("/templates/{id}", get(get_template))
+        .route("/templates/{id}", put(update_template))
+        .route("/templates/{id}", delete(delete_template))
         .route("/templates/system", get(get_system_templates))
         // 订阅管理
         .route("/subscriptions", post(create_subscription))
-        .route("/subscriptions/:id", get(get_subscription))
-        .route("/subscriptions/:id", put(update_subscription))
-        .route("/subscriptions/:id", delete(delete_subscription))
-        .route("/subscriptions/:id/toggle", post(toggle_subscription))
-        .route("/reports/:id/subscriptions", get(get_report_subscriptions))
-        .route("/users/:user_id/subscriptions", get(get_user_subscriptions))
+        .route("/subscriptions/{id}", get(get_subscription))
+        .route("/subscriptions/{id}", put(update_subscription))
+        .route("/subscriptions/{id}", delete(delete_subscription))
+        .route("/subscriptions/{id}/toggle", post(toggle_subscription))
+        .route("/reports/{id}/subscriptions", get(get_report_subscriptions))
+        .route(
+            "/users/{user_id}/subscriptions",
+            get(get_user_subscriptions),
+        )
         // 导出格式
         .route("/formats", get(get_export_formats))
         .with_state(state)
@@ -297,7 +300,7 @@ async fn update_report_status(
                     code: "INVALID_STATUS".to_string(),
                     message: format!("无效的状态: {}", request.status),
                 })),
-            )
+            );
         }
     };
 
@@ -352,7 +355,9 @@ async fn execute_report(
             };
             (
                 status,
-                Json(ApiResponse::<crate::models::ReportExecution>::error(e.into())),
+                Json(ApiResponse::<crate::models::ReportExecution>::error(
+                    e.into(),
+                )),
             )
         }
     }
@@ -370,10 +375,7 @@ async fn get_report_executions(
     Path(id): Path<String>,
     Query(query): Query<ExecutionHistoryQuery>,
 ) -> impl IntoResponse {
-    let executions = state
-        .service
-        .get_execution_history(&id, query.limit)
-        .await;
+    let executions = state.service.get_execution_history(&id, query.limit).await;
 
     (StatusCode::OK, Json(ApiResponse::success(executions)))
 }
@@ -408,7 +410,9 @@ async fn get_execution(
         Ok(execution) => (StatusCode::OK, Json(ApiResponse::success(execution))),
         Err(e) => (
             StatusCode::NOT_FOUND,
-            Json(ApiResponse::<crate::models::ReportExecution>::error(e.into())),
+            Json(ApiResponse::<crate::models::ReportExecution>::error(
+                e.into(),
+            )),
         ),
     }
 }
@@ -422,7 +426,9 @@ async fn cancel_execution(
         Ok(execution) => (StatusCode::OK, Json(ApiResponse::success(execution))),
         Err(e) => (
             StatusCode::NOT_FOUND,
-            Json(ApiResponse::<crate::models::ReportExecution>::error(e.into())),
+            Json(ApiResponse::<crate::models::ReportExecution>::error(
+                e.into(),
+            )),
         ),
     }
 }

@@ -3,14 +3,15 @@
 use chrono::{DateTime, Utc};
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 /// 用户实体
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
-#[sea_orm(table_name = "users")]
+#[sea_orm(schema_name = "system", table_name = "users")]
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
-    pub id: String,
-    pub tenant_id: String,
+    pub id: Uuid,
+    pub tenant_id: Uuid,
     pub email: String,
     #[serde(skip_serializing)]
     pub password_hash: Option<String>,

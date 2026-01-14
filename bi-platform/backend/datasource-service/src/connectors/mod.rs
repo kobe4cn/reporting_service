@@ -14,7 +14,9 @@
 //! | BigQuery | ✅ 完整 | 使用 REST API + OAuth2 |
 //! | Oracle | ✅ 完整 | 使用 sqlplus (简化版本） |
 //! | File | ✅ 完整 | 支持 CSV/TSV/JSON/JSONL/Excel(骨架） |
-//! 
+//! | REST API | ✅ 完整 | 通用 REST API 连接器，支持多种认证和分页 |
+//! | GraphQL | ✅ 完整 | GraphQL API 连接器，支持内省和查询 |
+//!
 //! ## 实现说明
 //!
 //! - PostgreSQL: 完整实现，支持连接池和查询
@@ -29,9 +31,11 @@
 pub mod bigquery;
 pub mod clickhouse;
 pub mod file;
+pub mod graphql;
 pub mod mysql;
 pub mod oracle;
 pub mod postgresql;
+pub mod rest;
 pub mod snowflake;
 pub mod sqlserver;
 
@@ -188,6 +192,14 @@ impl ConnectorFactory {
                 let connector = file::FileConnector::new(config)?;
                 Ok(Box::new(connector))
             }
+            "rest" | "rest_api" | "http" | "api" => {
+                let connector = rest::RestConnector::new(config)?;
+                Ok(Box::new(connector))
+            }
+            "graphql" | "gql" => {
+                let connector = graphql::GraphQLConnector::new(config)?;
+                Ok(Box::new(connector))
+            }
             _ => Err(ConnectorError::InvalidConfig(format!(
                 "不支持的数据源类型: {}",
                 source_type
@@ -204,7 +216,10 @@ impl ConnectorFactory {
             "sqlserver",
             "snowflake",
             "bigquery",
+            "oracle",
             "file",
+            "rest",
+            "graphql",
         ]
     }
 }

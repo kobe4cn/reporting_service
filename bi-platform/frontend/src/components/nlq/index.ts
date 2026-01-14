@@ -5,3 +5,22 @@
 
 export { AICopilot } from './AICopilot';
 export type { AICopilotProps } from './AICopilot';
+
+// 多轮对话管理
+export {
+  ConversationProvider,
+  useConversation,
+  useSessionHistory,
+  useFavoriteSessions,
+  SessionHistorySidebar,
+  ConversationThread,
+  ContextPanel,
+  ExportDialog,
+} from './ConversationManager';
+export type {
+  ConversationProviderProps,
+  SessionHistorySidebarProps,
+  ConversationThreadProps,
+  ContextPanelProps,
+  ExportDialogProps,
+} from './ConversationManager';

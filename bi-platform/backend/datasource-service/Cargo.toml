@@ -44,6 +44,13 @@ csv.workspace = true
 calamine.workspace = true
 polars.workspace = true
 
+# Query engine for file-based data sources
+datafusion.workspace = true
+arrow.workspace = true
+
+# Encoding support for non-UTF8 files
+encoding_rs.workspace = true
+
 # Validation
 validator.workspace = true
 
@@ -57,6 +64,9 @@ tracing.workspace = true
 # UUID & Time
 uuid.workspace = true
 chrono.workspace = true
+
+# Decimal support for NUMERIC types
+rust_decimal.workspace = true
 
 # Cryptography for credential encryption
 sha2.workspace = true

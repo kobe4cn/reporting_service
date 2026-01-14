@@ -1,5 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { changeLanguage } from '@/i18n';
+
+export interface UserPreferences {
+  theme?: 'light' | 'dark' | 'system';
+  language?: string;
+  timezone?: string;
+}
 
 export interface User {
   id: string;
@@ -8,6 +15,7 @@ export interface User {
   role: string;
   tenantId: string;
   avatarUrl?: string;
+  preferences?: UserPreferences;
 }
 
 export interface AuthState {
@@ -22,6 +30,8 @@ export interface AuthState {
   setUser: (user: User) => void;
   setToken: (token: string) => void;
   refreshToken: () => Promise<void>;
+  updatePreferences: (preferences: UserPreferences) => Promise<void>;
+  updateProfile: (data: { name?: string }) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -35,21 +45,29 @@ export const useAuthStore = create<AuthState>()(
       login: async (email: string, password: string) => {
         set({ isLoading: true });
         try {
-          // TODO: Call actual API
           const response = await fetch('/api/v1/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, password }),
           });
 
-          if (!response.ok) {
-            throw new Error('Login failed');
+          const result = await response.json();
+
+          if (!response.ok || !result.success) {
+            throw new Error(result.error?.message || 'Login failed');
           }
 
-          const data = await response.json();
+          // 后端返回格式: { success: true, data: { access_token, user, ... } }
+          const { access_token, user } = result.data;
+
+          // 同步用户语言偏好到 i18n
+          if (user.preferences?.language) {
+            changeLanguage(user.preferences.language);
+          }
+
           set({
-            user: data.user,
-            token: data.token,
+            user,
+            token: access_token,
             isAuthenticated: true,
             isLoading: false,
           });
@@ -84,20 +102,80 @@ export const useAuthStore = create<AuthState>()(
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
             },
+            body: JSON.stringify({ refresh_token: token }),
           });
 
-          if (!response.ok) {
+          const result = await response.json();
+
+          if (!response.ok || !result.success) {
             throw new Error('Token refresh failed');
           }
 
-          const data = await response.json();
-          set({ token: data.token });
+          // 后端返回格式: { success: true, data: { access_token, ... } }
+          set({ token: result.data.access_token });
         } catch {
           // Token refresh failed, logout
           get().logout();
         }
+      },
+
+      updatePreferences: async (preferences: UserPreferences) => {
+        const { token, user } = get();
+        if (!token || !user) return;
+
+        const response = await fetch('/api/v1/auth/me/preferences', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(preferences),
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.error?.message || 'Failed to update preferences');
+        }
+
+        // 同步语言偏好到 i18n
+        if (preferences.language) {
+          changeLanguage(preferences.language);
+        }
+
+        // 更新本地用户偏好
+        set({
+          user: {
+            ...user,
+            preferences: { ...user.preferences, ...preferences },
+          },
+        });
+      },
+
+      updateProfile: async (data: { name?: string }) => {
+        const { token, user } = get();
+        if (!token || !user) return;
+
+        const response = await fetch('/api/v1/auth/me', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(data),
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.error?.message || 'Failed to update profile');
+        }
+
+        // 更新本地用户信息
+        set({
+          user: { ...user, ...data },
+        });
       },
     }),
     {

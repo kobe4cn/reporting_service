@@ -1,0 +1,64 @@
+[package]
+name = "insightflow-etl-service"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "ETL pipeline design and execution engine for InsightFlow BI Platform"
+
+[dependencies]
+# Internal dependencies
+insightflow-common = { path = "../shared/common" }
+insightflow-domain = { path = "../shared/domain" }
+insightflow-infrastructure = { path = "../shared/infrastructure" }
+
+# Web framework
+axum.workspace = true
+axum-extra.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+
+# Async runtime
+tokio.workspace = true
+tokio-util.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+
+# Serialization
+serde.workspace = true
+serde_json.workspace = true
+
+# Database connections
+sqlx.workspace = true
+sea-orm.workspace = true
+
+# Data processing
+polars.workspace = true
+datafusion.workspace = true
+
+# Expression evaluation
+meval.workspace = true
+
+# Validation
+validator.workspace = true
+
+# Error handling
+thiserror.workspace = true
+anyhow.workspace = true
+
+# Logging & Tracing
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+# UUID & Time
+uuid.workspace = true
+chrono.workspace = true
+
+# Cancellation & Concurrency
+tokio-cron-scheduler.workspace = true
+dashmap.workspace = true
+
+[dev-dependencies]
+mockall.workspace = true
+fake.workspace = true
+wiremock.workspace = true

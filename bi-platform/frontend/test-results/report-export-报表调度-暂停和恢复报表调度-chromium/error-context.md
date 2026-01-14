@@ -1,0 +1,144 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e2]:
+  - banner [ref=e5]:
+    - generic [ref=e6]:
+      - link "InsightFlow Logo InsightFlow" [ref=e8] [cursor=pointer]:
+        - /url: /
+        - img "InsightFlow Logo" [ref=e9]
+        - generic [ref=e10]: InsightFlow
+      - generic [ref=e11]:
+        - button "Notifications" [ref=e14]:
+          - generic [ref=e15]:
+            - img
+        - button "Settings" [ref=e21] [cursor=pointer]:
+          - generic [ref=e22]:
+            - img
+        - button "系统管理员" [ref=e28] [cursor=pointer]:
+          - generic [ref=e29]:
+            - img
+          - generic [ref=e30]: 系统管理员
+          - generic [ref=e31]:
+            - img
+  - main [ref=e33]:
+    - navigation [ref=e34]:
+      - generic [ref=e35]:
+        - button [ref=e37] [cursor=pointer]:
+          - generic [ref=e38]:
+            - img
+        - generic [ref=e39]:
+          - heading "InsightFlow" [level=2] [ref=e40]:
+            - link "InsightFlow" [ref=e41] [cursor=pointer]:
+              - /url: /
+              - generic [ref=e42]: InsightFlow
+          - list [ref=e44]:
+            - listitem [ref=e45]:
+              - generic [ref=e46]:
+                - button "Home" [expanded] [ref=e50] [cursor=pointer]:
+                  - generic [ref=e52]:
+                    - img
+                  - generic [ref=e53]: Home
+                - group "Home" [ref=e54]:
+                  - list [ref=e55]:
+                    - listitem [ref=e56]:
+                      - link "Home" [ref=e57] [cursor=pointer]:
+                        - /url: /
+                    - listitem [ref=e58]:
+                      - link "Dashboards" [ref=e59] [cursor=pointer]:
+                        - /url: /dashboards
+                    - listitem [ref=e60]:
+                      - link "Reports" [ref=e61] [cursor=pointer]:
+                        - /url: /reports
+                    - listitem [ref=e62]:
+                      - link "Natural Language Query" [ref=e63] [cursor=pointer]:
+                        - /url: /nlq
+            - listitem [ref=e64]:
+              - generic [ref=e65]:
+                - button "Data Sources" [expanded] [ref=e69] [cursor=pointer]:
+                  - generic [ref=e71]:
+                    - img
+                  - generic [ref=e72]: Data Sources
+                - group "Data Sources" [ref=e73]:
+                  - list [ref=e74]:
+                    - listitem [ref=e75]:
+                      - link "Data Sources" [ref=e76] [cursor=pointer]:
+                        - /url: /datasources
+                    - listitem [ref=e77]:
+                      - link "Datasets" [ref=e78] [cursor=pointer]:
+                        - /url: /datasets
+                    - listitem [ref=e79]:
+                      - link "ETL Designer" [ref=e80] [cursor=pointer]:
+                        - /url: /etl
+            - listitem [ref=e81]:
+              - generic [ref=e82]:
+                - button "Settings" [expanded] [ref=e86] [cursor=pointer]:
+                  - generic [ref=e88]:
+                    - img
+                  - generic [ref=e89]: Settings
+                - group "Settings" [ref=e90]:
+                  - list [ref=e91]:
+                    - listitem [ref=e92]:
+                      - link "Settings" [ref=e93] [cursor=pointer]:
+                        - /url: /settings
+    - generic [ref=e95]:
+      - generic [ref=e97]:
+        - generic [ref=e98]:
+          - heading "报表" [level=1] [ref=e100]
+          - button "创建报表" [ref=e106] [cursor=pointer]:
+            - text: 创建报表
+            - generic [ref=e107]:
+              - img
+        - paragraph [ref=e108]: 创建和管理自动化报表
+      - generic [ref=e112]:
+        - group [ref=e114]:
+          - generic [ref=e116]:
+            - img
+          - generic [ref=e118]: Request failed with status code 500
+        - button [ref=e120] [cursor=pointer]:
+          - generic [ref=e121]:
+            - img
+      - generic [ref=e124]:
+        - generic [ref=e128]:
+          - generic [ref=e131]:
+            - generic:
+              - generic:
+                - img
+            - searchbox "搜索报表" [ref=e132]
+          - list [ref=e135]:
+            - listitem [ref=e136]:
+              - button [disabled] [ref=e137]:
+                - generic [ref=e138]:
+                  - img
+            - listitem [ref=e139]:
+              - button "1" [ref=e140] [cursor=pointer]
+            - listitem [ref=e141]:
+              - button [disabled] [ref=e142]:
+                - generic [ref=e143]:
+                  - img
+        - table [ref=e147]:
+          - rowgroup [ref=e148]:
+            - row "名称 类型 格式 状态 最后运行 操作" [ref=e149]:
+              - columnheader "名称" [ref=e150]:
+                - button "名称" [ref=e151] [cursor=pointer]:
+                  - generic [ref=e152]: 名称
+                  - generic [ref=e154]:
+                    - img
+              - columnheader "类型" [ref=e155]:
+                - generic [ref=e157]: 类型
+              - columnheader "格式" [ref=e158]:
+                - generic [ref=e160]: 格式
+              - columnheader "状态" [ref=e161]:
+                - generic [ref=e163]: 状态
+              - columnheader "最后运行" [ref=e164]:
+                - generic [ref=e166]: 最后运行
+              - columnheader "操作" [ref=e167]:
+                - generic [ref=e169]: 操作
+          - rowgroup [ref=e170]:
+            - row "暂无报表 创建您的第一个报表来开始 创建报表" [ref=e171]:
+              - cell "暂无报表 创建您的第一个报表来开始 创建报表" [ref=e172]:
+                - generic [ref=e176]:
+                  - generic [ref=e177]: 暂无报表
+                  - generic [ref=e179]: 创建您的第一个报表来开始
+                  - button "创建报表" [ref=e181] [cursor=pointer]
+```

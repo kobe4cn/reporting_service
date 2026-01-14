@@ -135,45 +135,47 @@ export const RelationshipEdge: React.FC<EdgeProps<RelationshipEdgeData>> = memo(
         />
 
         <EdgeLabelRenderer>
-          {/* 关系类型标签 */}
+          {/* 关系类型标签 - 使用高 z-index 确保浮层显示在表节点之上 */}
           <div
             style={{
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
               pointerEvents: 'all',
+              zIndex: 1000,
             }}
             className="nodrag nopan"
           >
             <Popover
               dismissButton={false}
               position="top"
-              size="medium"
+              size="large"
               triggerType="custom"
               content={
-                <SpaceBetween size="s">
-                  <div>
-                    <strong>{data?.name || '未命名关系'}</strong>
-                  </div>
-                  <div style={{ fontSize: 12, color: '#666' }}>
-                    {data?.fromField} → {data?.toField}
-                  </div>
-                  <div style={{ fontSize: 12, color: '#666' }}>
-                    类型: {config.label}
-                  </div>
-                  {data?.active === false && (
-                    <div style={{ fontSize: 12, color: '#d13212' }}>
-                      此关系已禁用
+                <div style={{ minWidth: 180 }}>
+                  {/* 关系信息 - 紧凑显示 */}
+                  <div style={{ marginBottom: 8 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 4 }}>
+                      {data?.name || '未命名关系'}
                     </div>
-                  )}
-                  <SpaceBetween direction="horizontal" size="xs">
+                    <div style={{ fontSize: 12, color: '#666' }}>
+                      {data?.fromField} → {data?.toField} ({config.label})
+                    </div>
+                    {data?.active === false && (
+                      <div style={{ fontSize: 12, color: '#d13212', marginTop: 4 }}>
+                        此关系已禁用
+                      </div>
+                    )}
+                  </div>
+                  {/* 操作按钮 - 横向排列 */}
+                  <div style={{ display: 'flex', gap: 12, borderTop: '1px solid #eee', paddingTop: 8 }}>
                     <Button variant="link" onClick={handleEdit}>
                       编辑
                     </Button>
                     <Button variant="link" onClick={handleDelete}>
                       删除
                     </Button>
-                  </SpaceBetween>
-                </SpaceBetween>
+                  </div>
+                </div>
               }
             >
               <div

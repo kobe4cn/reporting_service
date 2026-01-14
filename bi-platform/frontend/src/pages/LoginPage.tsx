@@ -12,11 +12,11 @@ import {
 } from '@cloudscape-design/components';
 import { useAuthStore } from '@stores/authStore';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { OAuthButtonGroup } from '@/components/auth';
 import type { OAuthProviderType } from '@/components/auth';
 import { authService } from '@/services/auth.service';
 
-// 支持的 OAuth 提供商列表
 const OAUTH_PROVIDERS: OAuthProviderType[] = ['google', 'github', 'azure'];
 
 export default function LoginPage() {
@@ -26,6 +26,7 @@ export default function LoginPage() {
   const [oauthLoading, setOauthLoading] = useState<OAuthProviderType | null>(null);
   const { login, isLoading } = useAuthStore();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,19 +35,18 @@ export default function LoginPage() {
     try {
       await login(email, password);
       navigate('/');
-    } catch (err) {
-      setError('Invalid email or password. Please try again.');
+    } catch {
+      setError(t('auth.invalidCredentials'));
     }
   };
 
-  // OAuth 登录处理
   const handleOAuthLogin = async (provider: OAuthProviderType) => {
     setError(null);
     setOauthLoading(provider);
 
     try {
       await authService.initiateOAuthLogin(provider);
-    } catch (err) {
+    } catch {
       setError(`Failed to initiate ${provider} login. Please try again.`);
       setOauthLoading(null);
     }
@@ -59,14 +59,14 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit}>
             <Form
               header={
-                <Header variant="h1" description="Sign in to your account">
+                <Header variant="h1" description={t('auth.signInTitle')}>
                   InsightFlow
                 </Header>
               }
               actions={
                 <SpaceBetween direction="horizontal" size="xs">
                   <Button variant="primary" loading={isLoading} formAction="submit">
-                    Sign in
+                    {t('auth.signInButton')}
                   </Button>
                 </SpaceBetween>
               }
@@ -74,26 +74,25 @@ export default function LoginPage() {
               <SpaceBetween direction="vertical" size="l">
                 {error && <Alert type="error">{error}</Alert>}
 
-                <FormField label="Email">
+                <FormField label={t('auth.email')}>
                   <Input
                     type="email"
                     value={email}
                     onChange={({ detail }) => setEmail(detail.value)}
-                    placeholder="Enter your email"
+                    placeholder={t('auth.email')}
                     autoFocus
                   />
                 </FormField>
 
-                <FormField label="Password">
+                <FormField label={t('auth.password')}>
                   <Input
                     type="password"
                     value={password}
                     onChange={({ detail }) => setPassword(detail.value)}
-                    placeholder="Enter your password"
+                    placeholder={t('auth.password')}
                   />
                 </FormField>
 
-                {/* 分隔线 */}
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -101,11 +100,10 @@ export default function LoginPage() {
                   gap: '16px'
                 }}>
                   <div style={{ flex: 1, height: '1px', backgroundColor: '#e9ebed' }} />
-                  <span style={{ color: '#5f6b7a', fontSize: '14px' }}>or</span>
+                  <span style={{ color: '#5f6b7a', fontSize: '14px' }}>{t('auth.or')}</span>
                   <div style={{ flex: 1, height: '1px', backgroundColor: '#e9ebed' }} />
                 </div>
 
-                {/* OAuth 登录按钮 */}
                 <OAuthButtonGroup
                   providers={OAUTH_PROVIDERS}
                   onProviderClick={handleOAuthLogin}

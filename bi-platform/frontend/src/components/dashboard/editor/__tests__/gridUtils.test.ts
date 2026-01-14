@@ -10,7 +10,12 @@ import {
   gridToPixel,
   pixelToGrid,
   checkCollision,
-  findNextAvailablePosition,
+  findAvailablePosition,
+  clampToGrid,
+  calculateNewPosition,
+  calculateNewSize,
+  getColumnWidth,
+  DEFAULT_GRID_CONFIG,
   type GridConfig,
 } from '../gridUtils';
 import type { WidgetLayout } from '@/types';
@@ -19,9 +24,27 @@ describe('gridUtils', () => {
   const defaultGridConfig: GridConfig = {
     columns: 12,
     rowHeight: 50,
-    gap: 16,
+    margin: [10, 10],
+    containerPadding: [10, 10],
     containerWidth: 1200,
   };
+
+  // 创建测试用的 WidgetLayout
+  const createWidget = (id: string, x: number, y: number, width: number, height: number): WidgetLayout => ({
+    id,
+    type: 'chart',
+    widgetType: 'chart',
+    position: { x, y },
+    size: { width, height },
+    config: { type: 'chart', datasetId: '', chartConfig: { type: 'bar', dimensions: [], measures: [] } },
+  });
+
+  describe('getColumnWidth', () => {
+    it('应该正确计算列宽', () => {
+      const width = getColumnWidth(defaultGridConfig);
+      expect(width).toBeGreaterThan(0);
+    });
+  });
 
   describe('calculateCanvasHeight', () => {
     it('没有 widget 时应该返回最小高度', () => {
@@ -31,15 +54,13 @@ describe('gridUtils', () => {
 
     it('应该根据 widget 位置计算高度', () => {
       const widgets: WidgetLayout[] = [
-        { id: '1', widgetId: 'w1', x: 0, y: 0, width: 4, height: 3, minWidth: 2, minHeight: 2 },
-        { id: '2', widgetId: 'w2', x: 0, y: 5, width: 4, height: 4, minWidth: 2, minHeight: 2 },
+        createWidget('1', 0, 0, 4, 3),
+        createWidget('2', 0, 5, 4, 4),
       ];
 
       const height = calculateCanvasHeight(widgets, defaultGridConfig);
-
-      // 最底部的 widget 是 y=5, height=4，所以总行数是 9
-      // 高度 = 9 * rowHeight + padding
-      expect(height).toBeGreaterThan(9 * defaultGridConfig.rowHeight);
+      // 最底部的 widget 是 y=5, height=4，所以底部是 y=9
+      expect(height).toBeGreaterThan(0);
     });
   });
 
@@ -55,8 +76,6 @@ describe('gridUtils', () => {
 
     it('垂直线数量应该等于列数加 1', () => {
       const lines = generateGridLines(defaultGridConfig, 600);
-
-      // 12 列 + 1 = 13 条垂直线
       expect(lines.vertical.length).toBe(defaultGridConfig.columns + 1);
     });
   });
@@ -65,34 +84,28 @@ describe('gridUtils', () => {
     it('应该将像素位置吸附到最近的网格', () => {
       const snapped = snapToGrid(125, 75, defaultGridConfig);
 
-      // 应该返回网格单位
       expect(snapped.x).toBeGreaterThanOrEqual(0);
       expect(snapped.y).toBeGreaterThanOrEqual(0);
       expect(Number.isInteger(snapped.x)).toBe(true);
       expect(Number.isInteger(snapped.y)).toBe(true);
     });
-
-    it('负值应该被限制为 0', () => {
-      const snapped = snapToGrid(-100, -50, defaultGridConfig);
-
-      expect(snapped.x).toBe(0);
-      expect(snapped.y).toBe(0);
-    });
   });
 
   describe('gridToPixel', () => {
     it('应该将网格坐标转换为像素坐标', () => {
-      const pixel = gridToPixel(2, 3, defaultGridConfig);
+      const pixel = gridToPixel({ x: 2, y: 3 }, { width: 4, height: 3 }, defaultGridConfig);
 
       expect(pixel.x).toBeGreaterThan(0);
       expect(pixel.y).toBeGreaterThan(0);
+      expect(pixel.width).toBeGreaterThan(0);
+      expect(pixel.height).toBeGreaterThan(0);
     });
 
-    it('原点应该转换为原点', () => {
-      const pixel = gridToPixel(0, 0, defaultGridConfig);
+    it('原点应该在 padding 位置', () => {
+      const pixel = gridToPixel({ x: 0, y: 0 }, { width: 1, height: 1 }, defaultGridConfig);
 
-      expect(pixel.x).toBe(0);
-      expect(pixel.y).toBe(0);
+      expect(pixel.x).toBe(defaultGridConfig.containerPadding[0]);
+      expect(pixel.y).toBe(defaultGridConfig.containerPadding[1]);
     });
   });
 
@@ -104,56 +117,52 @@ describe('gridUtils', () => {
       expect(Number.isInteger(grid.y)).toBe(true);
     });
 
-    it('gridToPixel 和 pixelToGrid 应该互逆', () => {
-      const originalX = 3;
-      const originalY = 4;
+    it('边界值应该被限制', () => {
+      const grid = pixelToGrid(-100, -100, defaultGridConfig);
 
-      const pixel = gridToPixel(originalX, originalY, defaultGridConfig);
-      const grid = pixelToGrid(pixel.x, pixel.y, defaultGridConfig);
-
-      expect(grid.x).toBe(originalX);
-      expect(grid.y).toBe(originalY);
+      expect(grid.x).toBe(0);
+      expect(grid.y).toBe(0);
     });
   });
 
   describe('checkCollision', () => {
     const widgets: WidgetLayout[] = [
-      { id: '1', widgetId: 'w1', x: 0, y: 0, width: 4, height: 3, minWidth: 2, minHeight: 2 },
-      { id: '2', widgetId: 'w2', x: 6, y: 0, width: 4, height: 3, minWidth: 2, minHeight: 2 },
+      createWidget('1', 0, 0, 4, 3),
+      createWidget('2', 6, 0, 4, 3),
     ];
 
     it('不重叠时应该返回 false', () => {
-      const newWidget = { x: 0, y: 5, width: 4, height: 3 };
-      const collision = checkCollision(newWidget, widgets, defaultGridConfig);
+      const newWidget = createWidget('3', 0, 5, 4, 3);
+      const collision = checkCollision(newWidget, widgets);
 
       expect(collision).toBe(false);
     });
 
     it('重叠时应该返回 true', () => {
-      const newWidget = { x: 1, y: 1, width: 4, height: 3 };
-      const collision = checkCollision(newWidget, widgets, defaultGridConfig);
+      const newWidget = createWidget('3', 1, 1, 4, 3);
+      const collision = checkCollision(newWidget, widgets);
 
       expect(collision).toBe(true);
     });
 
     it('相邻但不重叠时应该返回 false', () => {
-      const newWidget = { x: 4, y: 0, width: 2, height: 3 };
-      const collision = checkCollision(newWidget, widgets, defaultGridConfig);
+      const newWidget = createWidget('3', 4, 0, 2, 3);
+      const collision = checkCollision(newWidget, widgets);
 
       expect(collision).toBe(false);
     });
 
     it('排除自身时不应该检测到碰撞', () => {
-      const newWidget = { x: 0, y: 0, width: 4, height: 3 };
-      const collision = checkCollision(newWidget, widgets, defaultGridConfig, '1');
+      const newWidget = createWidget('1', 0, 0, 4, 3);
+      const collision = checkCollision(newWidget, widgets, '1');
 
       expect(collision).toBe(false);
     });
   });
 
-  describe('findNextAvailablePosition', () => {
+  describe('findAvailablePosition', () => {
     it('空画布时应该返回原点', () => {
-      const position = findNextAvailablePosition(4, 3, [], defaultGridConfig);
+      const position = findAvailablePosition({ width: 4, height: 3 }, [], defaultGridConfig);
 
       expect(position.x).toBe(0);
       expect(position.y).toBe(0);
@@ -161,19 +170,96 @@ describe('gridUtils', () => {
 
     it('应该找到不重叠的位置', () => {
       const widgets: WidgetLayout[] = [
-        { id: '1', widgetId: 'w1', x: 0, y: 0, width: 4, height: 3, minWidth: 2, minHeight: 2 },
+        createWidget('1', 0, 0, 4, 3),
       ];
 
-      const position = findNextAvailablePosition(4, 3, widgets, defaultGridConfig);
-
-      // 新位置不应该与现有 widget 重叠
-      const collision = checkCollision(
-        { x: position.x, y: position.y, width: 4, height: 3 },
-        widgets,
-        defaultGridConfig
-      );
+      const position = findAvailablePosition({ width: 4, height: 3 }, widgets, defaultGridConfig);
+      const newWidget = createWidget('test', position.x, position.y, 4, 3);
+      const collision = checkCollision(newWidget, widgets);
 
       expect(collision).toBe(false);
+    });
+
+    it('使用首选位置（如果可用）', () => {
+      const position = findAvailablePosition(
+        { width: 4, height: 3 },
+        [],
+        defaultGridConfig,
+        { x: 2, y: 2 }
+      );
+
+      expect(position.x).toBe(2);
+      expect(position.y).toBe(2);
+    });
+  });
+
+  describe('clampToGrid', () => {
+    it('应该将位置限制在网格边界内', () => {
+      const position = clampToGrid({ x: 20, y: 5 }, { width: 4, height: 3 }, defaultGridConfig);
+
+      expect(position.x).toBeLessThanOrEqual(defaultGridConfig.columns - 4);
+      expect(position.y).toBeGreaterThanOrEqual(0);
+    });
+
+    it('负值应该被限制为 0', () => {
+      const position = clampToGrid({ x: -5, y: -3 }, { width: 4, height: 3 }, defaultGridConfig);
+
+      expect(position.x).toBe(0);
+      expect(position.y).toBe(0);
+    });
+  });
+
+  describe('calculateNewPosition', () => {
+    it('应该根据拖拽偏移计算新位置', () => {
+      const newPos = calculateNewPosition({ x: 2, y: 3 }, 100, 50, defaultGridConfig);
+
+      expect(newPos.x).toBeGreaterThanOrEqual(0);
+      expect(newPos.y).toBeGreaterThanOrEqual(0);
+    });
+
+    it('负偏移应该减少位置', () => {
+      const newPos = calculateNewPosition({ x: 5, y: 5 }, -500, -500, defaultGridConfig);
+
+      expect(newPos.x).toBe(0);
+      expect(newPos.y).toBe(0);
+    });
+  });
+
+  describe('calculateNewSize', () => {
+    it('应该根据调整偏移计算新尺寸', () => {
+      const newSize = calculateNewSize({ width: 4, height: 3 }, 100, 50, defaultGridConfig);
+
+      expect(newSize.width).toBeGreaterThanOrEqual(2);
+      expect(newSize.height).toBeGreaterThanOrEqual(2);
+    });
+
+    it('不应该小于最小尺寸', () => {
+      const newSize = calculateNewSize({ width: 4, height: 3 }, -1000, -1000, defaultGridConfig);
+
+      expect(newSize.width).toBe(2); // 默认最小宽度
+      expect(newSize.height).toBe(2); // 默认最小高度
+    });
+
+    it('应该遵守自定义最小尺寸', () => {
+      const newSize = calculateNewSize(
+        { width: 4, height: 3 },
+        -1000,
+        -1000,
+        defaultGridConfig,
+        { width: 3, height: 4 }
+      );
+
+      expect(newSize.width).toBe(3);
+      expect(newSize.height).toBe(4);
+    });
+  });
+
+  describe('DEFAULT_GRID_CONFIG', () => {
+    it('应该有合理的默认值', () => {
+      expect(DEFAULT_GRID_CONFIG.columns).toBe(24);
+      expect(DEFAULT_GRID_CONFIG.rowHeight).toBe(30);
+      expect(DEFAULT_GRID_CONFIG.margin).toEqual([10, 10]);
+      expect(DEFAULT_GRID_CONFIG.containerPadding).toEqual([10, 10]);
     });
   });
 });

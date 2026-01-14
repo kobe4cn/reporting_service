@@ -4,6 +4,9 @@
 -- 启用必要的扩展
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
+-- 创建 query_engine schema
+CREATE SCHEMA IF NOT EXISTS query_engine;
+
 -- 查询历史表
 CREATE TABLE IF NOT EXISTS query_engine.query_history (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -23,7 +26,7 @@ CREATE TABLE IF NOT EXISTS query_engine.query_history (
     dataset_id UUID,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     started_at TIMESTAMP WITH TIME ZONE,
-    completed_at TIMESTAMP WITH TIME ZONE,
+    completed_at TIMESTAMP WITH TIME ZONE
 );
 
 CREATE INDEX idx_query_history_tenant_id ON query_engine.query_history(tenant_id);
@@ -47,7 +50,7 @@ CREATE TABLE IF NOT EXISTS query_engine.query_cache (
     hit_count INTEGER DEFAULT 1,
     last_accessed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
 CREATE INDEX idx_query_cache_cache_key ON query_engine.query_cache(cache_key);
@@ -63,17 +66,16 @@ CREATE TABLE IF NOT EXISTS query_engine.query_state (
     rows_processed INTEGER,
     started_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    error TEXT,
+    error TEXT
 );
 
 -- 缓存统计视图
 CREATE OR REPLACE VIEW query_engine.cache_stats AS
 SELECT
     COUNT(*) AS total_entries,
-    SUM(pg_column_size(result, 'compressed')) AS total_size_bytes,
-    SUM(hit_count) AS total_hits,
-    SUM(row_count) - SUM(hit_count) AS total_misses,
-    COALESCE(SUM(hit_count)::FLOAT / NULLIF(SUM(hit_count) + SUM(row_count) - SUM(hit_count), 0), 0) AS hit_rate,
+    COALESCE(SUM(pg_column_size(result)), 0) AS total_size_bytes,
+    COALESCE(SUM(hit_count), 0) AS total_hits,
+    COALESCE(SUM(result_size_bytes), 0) AS total_result_size_bytes,
     MIN(last_accessed_at) AS oldest_entry,
     MAX(last_accessed_at) AS newest_entry
 FROM query_engine.query_cache

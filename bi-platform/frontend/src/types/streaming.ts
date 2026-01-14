@@ -566,6 +566,9 @@ export interface StreamJobCheckpoint {
   timestamp: string;
   offset?: string;
   state?: Record<string, unknown>;
+  // 检查点统计信息
+  duration?: number;
+  size?: number;
 }
 
 /** 流作业错误日志 */

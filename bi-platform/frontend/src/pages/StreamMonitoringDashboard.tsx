@@ -26,6 +26,7 @@ import {
   Badge,
   Toggle,
   Spinner,
+  FormField,
 } from '@cloudscape-design/components';
 import type { SelectProps, DateRangePickerProps } from '@cloudscape-design/components';
 import StreamMetricsCards from '@/components/streaming/StreamMetricsCards';
@@ -46,96 +47,13 @@ import {
   getStreamJobHealthInfo,
 } from '@/types/streaming';
 
-// 模拟指标数据生成
-function generateMockMetrics() {
-  return {
-    throughput: Math.random() * 10000 + 5000,
-    throughputTrend: (Math.random() - 0.5) * 20,
-    avgLatency: Math.random() * 50 + 10,
-    latencyTrend: (Math.random() - 0.5) * 30,
-    backpressure: ['none', 'low', 'medium', 'high', 'critical'][Math.floor(Math.random() * 5)] as any,
-    bufferUsage: Math.random() * 0.8,
-    totalLag: Math.floor(Math.random() * 10000),
-    lagTrend: (Math.random() - 0.5) * 15,
-    lastCheckpointDuration: Math.floor(Math.random() * 5000),
-    checkpointFailureRate: Math.random() * 0.1,
-    errorRate: Math.random() * 0.03,
-    errorCount: Math.floor(Math.random() * 100),
-    uptime: Math.floor(Math.random() * 86400000),
-    cpuUsage: Math.random() * 0.8,
-    memoryUsage: Math.random() * 0.7,
-    status: 'running' as const,
-  };
-}
-
-// 模拟吞吐量数据
-function generateThroughputData(points: number = 60) {
-  const now = Date.now();
-  return Array.from({ length: points }, (_, i) => ({
-    timestamp: new Date(now - (points - i) * 1000).toISOString(),
-    messagesPerSecond: Math.random() * 10000 + 5000,
-    bytesPerSecond: Math.random() * 10000000 + 5000000,
-    recordsProcessed: Math.floor(Math.random() * 100000),
-  }));
-}
-
-// 模拟延迟数据
-function generateLatencyData(points: number = 60) {
-  const now = Date.now();
-  return Array.from({ length: points }, (_, i) => ({
-    timestamp: new Date(now - (points - i) * 1000).toISOString(),
-    avgLatency: Math.random() * 50 + 10,
-    p50Latency: Math.random() * 40 + 8,
-    p95Latency: Math.random() * 80 + 30,
-    p99Latency: Math.random() * 120 + 50,
-    maxLatency: Math.random() * 200 + 80,
-  }));
-}
-
-// 模拟检查点数据
-function generateCheckpointData(count: number = 10) {
-  const now = Date.now();
-  return Array.from({ length: count }, (_, i) => ({
-    id: `cp-${i}`,
-    jobId: 'job-1',
-    timestamp: new Date(now - (count - i) * 60000).toISOString(),
-    duration: Math.floor(Math.random() * 5000),
-    size: Math.floor(Math.random() * 10000000),
-    status: Math.random() > 0.1 ? 'completed' : 'failed',
-  }));
-}
-
-// 模拟错误日志数据
-function generateErrorLogs(count: number = 20) {
-  const errorTypes = [
-    'Connection timeout',
-    'Deserialization error',
-    'Out of memory',
-    'Kafka consumer lag',
-    'Checkpoint failed',
-    'Task manager lost',
-  ];
-  const now = Date.now();
-  return Array.from({ length: count }, (_, i) => ({
-    timestamp: new Date(now - Math.random() * 3600000).toISOString(),
-    level: Math.random() > 0.7 ? 'error' : 'warning',
-    message: errorTypes[Math.floor(Math.random() * errorTypes.length)],
-    taskName: `task-${Math.floor(Math.random() * 10)}`,
-    stackTrace: 'at com.example.StreamProcessor.process(StreamProcessor.java:123)',
-  }));
-}
-
-// 模拟背压数据
-function generateBackpressureData(points: number = 60): BackpressureDataPoint[] {
-  const levels: BackpressureLevel[] = ['none', 'low', 'medium', 'high', 'critical'];
-  const now = Date.now();
-  return Array.from({ length: points }, (_, i) => ({
-    timestamp: new Date(now - (points - i) * 1000).toISOString(),
-    level: levels[Math.floor(Math.random() * 3)] as BackpressureLevel,
-    bufferUsagePercent: Math.random() * 60,
-    pendingRecords: Math.floor(Math.random() * 10000),
-    blockedTime: Math.floor(Math.random() * 100),
-  }));
+// 将数值背压转换为背压级别
+function getBackpressureLevelFromValue(value: number | undefined): BackpressureLevel {
+  if (value === undefined || value === 0) return 'none';
+  if (value < 0.3) return 'low';
+  if (value < 0.6) return 'medium';
+  if (value < 0.8) return 'high';
+  return 'critical';
 }
 
 // 刷新间隔选项
@@ -181,31 +99,7 @@ export default function StreamMonitoringDashboard() {
         }
       } catch (err) {
         console.error('加载作业列表失败', err);
-        // 使用模拟数据
-        const mockJobs = [
-          {
-            id: 'job-1',
-            name: '实时订单处理',
-            status: 'running' as const,
-            health: 'healthy' as const,
-            source: { type: 'kafka' as const, bootstrapServers: '', topic: '', consumerGroup: '', offsetReset: 'latest' as const },
-            processors: [],
-            sink: { type: 'clickhouse' as const, host: '', port: 8123, database: '', table: '' },
-          },
-          {
-            id: 'job-2',
-            name: '用户行为分析',
-            status: 'running' as const,
-            health: 'degraded' as const,
-            source: { type: 'kafka' as const, bootstrapServers: '', topic: '', consumerGroup: '', offsetReset: 'latest' as const },
-            processors: [],
-            sink: { type: 'elasticsearch' as const, hosts: [], index: '' },
-          },
-        ] as unknown as StreamJob[];
-        setJobs(mockJobs);
-        if (!selectedJobId) {
-          setSelectedJobId(mockJobs[0].id);
-        }
+        setJobs([]);
       } finally {
         setLoadingJobs(false);
       }
@@ -220,29 +114,78 @@ export default function StreamMonitoringDashboard() {
 
     setLoading(true);
     try {
-      // 尝试从 API 获取数据
-      const [metricsRes, checkpointRes] = await Promise.allSettled([
+      // 并行获取所有监控数据
+      const [metricsRes, metricsHistoryRes, checkpointRes, errorsRes] = await Promise.allSettled([
         streamJobService.getMetrics(selectedJobId),
+        streamJobService.getMetricsHistory(selectedJobId, { interval: 'minute' }),
         streamJobService.getCheckpoints(selectedJobId),
+        streamJobService.getErrors(selectedJobId, { pageSize: 20 }),
       ]);
 
-      // 如果 API 失败，使用模拟数据
-      setMetrics(metricsRes.status === 'fulfilled' ? metricsRes.value : generateMockMetrics());
-      setThroughputData(generateThroughputData());
-      setLatencyData(generateLatencyData());
-      setBackpressureData(generateBackpressureData());
-      setCheckpoints(
-        checkpointRes.status === 'fulfilled' ? checkpointRes.value : generateCheckpointData()
-      );
-      setErrorLogs(generateErrorLogs());
+      // 设置当前指标
+      if (metricsRes.status === 'fulfilled') {
+        setMetrics(metricsRes.value);
+      } else {
+        setMetrics(null);
+      }
+
+      // 从指标历史数据构建图表数据
+      if (metricsHistoryRes.status === 'fulfilled' && metricsHistoryRes.value.length > 0) {
+        const history = metricsHistoryRes.value;
+
+        // 转换为吞吐量数据
+        setThroughputData(history.map((h) => ({
+          timestamp: h.timestamp,
+          messagesPerSecond: h.throughput || 0,
+          bytesPerSecond: (h.throughput || 0) * 1000,
+          recordsProcessed: h.messagesOut || 0,
+        })));
+
+        // 转换为延迟数据
+        setLatencyData(history.map((h) => ({
+          timestamp: h.timestamp,
+          avgLatency: h.latencyMs || 0,
+          p50Latency: (h.latencyMs || 0) * 0.8,
+          p95Latency: (h.latencyMs || 0) * 1.2,
+          p99Latency: (h.latencyMs || 0) * 1.5,
+          maxLatency: (h.latencyMs || 0) * 2,
+        })));
+
+        // 转换为背压数据
+        setBackpressureData(history.map((h) => ({
+          timestamp: h.timestamp,
+          level: getBackpressureLevelFromValue(h.backpressure),
+          bufferUsagePercent: (h.backpressure || 0) * 100,
+          pendingRecords: 0,
+          blockedTime: 0,
+        })));
+      } else {
+        setThroughputData([]);
+        setLatencyData([]);
+        setBackpressureData([]);
+      }
+
+      // 设置检查点数据
+      if (checkpointRes.status === 'fulfilled') {
+        setCheckpoints(checkpointRes.value);
+      } else {
+        setCheckpoints([]);
+      }
+
+      // 设置错误日志
+      if (errorsRes.status === 'fulfilled') {
+        setErrorLogs(errorsRes.value.items);
+      } else {
+        setErrorLogs([]);
+      }
     } catch (err) {
-      // 使用模拟数据
-      setMetrics(generateMockMetrics());
-      setThroughputData(generateThroughputData());
-      setLatencyData(generateLatencyData());
-      setBackpressureData(generateBackpressureData());
-      setCheckpoints(generateCheckpointData());
-      setErrorLogs(generateErrorLogs());
+      console.error('加载监控数据失败', err);
+      setMetrics(null);
+      setThroughputData([]);
+      setLatencyData([]);
+      setBackpressureData([]);
+      setCheckpoints([]);
+      setErrorLogs([]);
     } finally {
       setLoading(false);
     }
@@ -613,6 +556,3 @@ export default function StreamMonitoringDashboard() {
     />
   );
 }
-
-// 需要导入 FormField
-import { FormField } from '@cloudscape-design/components';

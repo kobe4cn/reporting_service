@@ -6,10 +6,14 @@ use axum::{
     Json,
 };
 use serde::{Deserialize, Serialize};
+use std::time::Instant;
 use validator::Validate;
+
+use crate::connectors::ConnectorFactory;
 
 /// 数据源列表查询参数
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ListDataSourcesQuery {
     pub page: Option<u32>,
     pub page_size: Option<u32>,
@@ -20,6 +24,7 @@ pub struct ListDataSourcesQuery {
 
 /// 数据源响应
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DataSourceResponse {
     pub id: String,
     pub name: String,
@@ -31,10 +36,11 @@ pub struct DataSourceResponse {
     pub created_by: String,
 }
 
-/// 分页响应
+/// 分页响应 - 匹配前端 PageResponse 类型
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PaginatedResponse<T> {
-    pub data: Vec<T>,
+    pub items: Vec<T>,
     pub total: u64,
     pub page: u32,
     pub page_size: u32,
@@ -43,6 +49,7 @@ pub struct PaginatedResponse<T> {
 
 /// 创建数据源请求
 #[derive(Debug, Deserialize, Validate)]
+#[serde(rename_all = "camelCase")]
 pub struct CreateDataSourceRequest {
     #[validate(length(min = 1, max = 255, message = "名称长度应在1-255之间"))]
     pub name: String,
@@ -53,6 +60,7 @@ pub struct CreateDataSourceRequest {
 
 /// 更新数据源请求
 #[derive(Debug, Deserialize, Validate)]
+#[serde(rename_all = "camelCase")]
 pub struct UpdateDataSourceRequest {
     #[validate(length(min = 1, max = 255, message = "名称长度应在1-255之间"))]
     pub name: Option<String>,
@@ -62,6 +70,7 @@ pub struct UpdateDataSourceRequest {
 
 /// 连接测试响应
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TestConnectionResponse {
     pub success: bool,
     pub message: String,
@@ -71,6 +80,7 @@ pub struct TestConnectionResponse {
 
 /// 同步状态响应
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SyncResponse {
     pub status: String,
     pub tables_synced: u32,
@@ -88,33 +98,13 @@ pub async fn list_datasources(
     // TODO: 从数据库查询数据源列表
     // 需要根据当前用户的租户 ID 过滤
 
+    // 返回空列表 - 等待实际数据库实现
     Ok(Json(PaginatedResponse {
-        data: vec![
-            DataSourceResponse {
-                id: "ds_001".to_string(),
-                name: "Production PostgreSQL".to_string(),
-                description: Some("Main production database".to_string()),
-                source_type: "postgresql".to_string(),
-                status: "connected".to_string(),
-                last_sync_at: Some("2024-01-15T10:30:00Z".to_string()),
-                created_at: "2024-01-01T00:00:00Z".to_string(),
-                created_by: "user_001".to_string(),
-            },
-            DataSourceResponse {
-                id: "ds_002".to_string(),
-                name: "Analytics BigQuery".to_string(),
-                description: Some("Google BigQuery for analytics".to_string()),
-                source_type: "bigquery".to_string(),
-                status: "connected".to_string(),
-                last_sync_at: Some("2024-01-15T09:00:00Z".to_string()),
-                created_at: "2024-01-05T00:00:00Z".to_string(),
-                created_by: "user_001".to_string(),
-            },
-        ],
-        total: 2,
+        items: vec![],
+        total: 0,
         page,
         page_size,
-        total_pages: 1,
+        total_pages: 0,
     }))
 }
 
@@ -236,4 +226,124 @@ pub async fn sync_metadata(
         columns_synced: 120,
         duration_ms: 2500,
     }))
+}
+
+/// 测试新连接请求（创建数据源前）
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TestNewConnectionRequest {
+    pub source_type: String,
+    pub connection_config: serde_json::Value,
+}
+
+/// 测试新数据源连接（创建前）
+///
+/// 使用真实的连接器测试连接配置是否有效
+pub async fn test_new_connection(
+    Json(req): Json<TestNewConnectionRequest>,
+) -> Result<Json<TestConnectionResponse>, (StatusCode, String)> {
+    let factory = ConnectorFactory::new();
+    let start = Instant::now();
+
+    // 创建连接器
+    let connector = match factory.create(&req.source_type, &req.connection_config) {
+        Ok(c) => c,
+        Err(e) => {
+            return Ok(Json(TestConnectionResponse {
+                success: false,
+                message: format!("创建连接器失败: {}", e),
+                latency_ms: Some(start.elapsed().as_millis() as u64),
+                server_version: None,
+            }));
+        }
+    };
+
+    // 测试连接
+    match connector.test_connection().await {
+        Ok(info) => {
+            let latency = start.elapsed().as_millis() as u64;
+            Ok(Json(TestConnectionResponse {
+                success: true,
+                message: "连接成功".to_string(),
+                latency_ms: Some(latency),
+                server_version: info.server_version,
+            }))
+        }
+        Err(e) => {
+            let latency = start.elapsed().as_millis() as u64;
+            Ok(Json(TestConnectionResponse {
+                success: false,
+                message: format!("连接失败: {}", e),
+                latency_ms: Some(latency),
+                server_version: None,
+            }))
+        }
+    }
+}
+
+/// 获取数据源 Schema
+pub async fn get_schema(
+    Path(id): Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    // TODO: 从数据库获取数据源配置，然后查询 schema
+    // 现在返回占位响应
+    Ok(Json(serde_json::json!({
+        "dataSourceId": id,
+        "schemas": [],
+        "tables": [],
+        "lastUpdated": chrono::Utc::now().to_rfc3339()
+    })))
+}
+
+/// 预览数据
+pub async fn preview_data(
+    Path(id): Path<String>,
+    Query(params): Query<PreviewDataQuery>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let table = params.table.unwrap_or_default();
+    let limit = params.limit.unwrap_or(100);
+
+    // TODO: 从数据库获取数据源配置，然后执行预览查询
+    Ok(Json(serde_json::json!({
+        "dataSourceId": id,
+        "table": table,
+        "columns": [],
+        "rows": [],
+        "rowCount": 0,
+        "limit": limit
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PreviewDataQuery {
+    pub table: Option<String>,
+    pub limit: Option<u32>,
+}
+
+/// 获取表列表
+pub async fn list_tables(
+    Path(id): Path<String>,
+) -> Result<Json<Vec<String>>, (StatusCode, String)> {
+    // TODO: 从数据库获取数据源配置，然后查询表列表
+    Ok(Json(vec![]))
+}
+
+/// 获取表的列信息
+pub async fn list_columns(
+    Path((id, table)): Path<(String, String)>,
+) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, String)> {
+    // TODO: 从数据库获取数据源配置，然后查询列信息
+    Ok(Json(vec![]))
+}
+
+/// 健康检查
+pub async fn health_check(
+    Path(id): Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    // TODO: 从数据库获取数据源配置，然后执行健康检查
+    Ok(Json(serde_json::json!({
+        "healthy": true,
+        "latencyMs": 25,
+        "message": "数据源健康"
+    })))
 }

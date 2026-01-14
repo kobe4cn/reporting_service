@@ -3,6 +3,9 @@
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
+-- 创建 performance schema
+CREATE SCHEMA IF NOT EXISTS performance;
+
 -- 查询性能指标表
 CREATE TABLE IF NOT EXISTS performance.query_metrics (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -35,7 +38,7 @@ CREATE INDEX idx_query_metrics_created ON performance.query_metrics(created_at D
 CREATE TABLE IF NOT EXISTS performance.datasource_metrics (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES system.tenants(id) ON DELETE CASCADE,
-    datasource_id UUID REFERENCES datasource.datasources(id) ON DELETE CASCADE,
+    datasource_id VARCHAR(255) REFERENCES datasources(id) ON DELETE CASCADE,
     operation_type VARCHAR(50) NOT NULL CHECK (operation_type IN ('connect', 'disconnect', 'query', 'health_check')),
     status VARCHAR(20) NOT NULL CHECK (status IN ('success', 'error', 'timeout')),
     latency_ms INTEGER,

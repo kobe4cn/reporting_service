@@ -97,14 +97,15 @@ impl UserService {
             None
         };
 
-        let user_id = Uuid::new_v4().to_string();
+        let user_id = Uuid::new_v4();
+        let tenant_uuid = Uuid::parse_str(&params.tenant_id).map_err(|_| UserServiceError::NotFound)?;
         let now = Utc::now();
 
         let initial_status = if password_hash.is_some() { UserStatus::Active } else { UserStatus::Pending };
 
         let user = user::ActiveModel {
             id: Set(user_id),
-            tenant_id: Set(params.tenant_id),
+            tenant_id: Set(tenant_uuid),
             email: Set(params.email),
             password_hash: Set(password_hash),
             name: Set(params.name),
@@ -124,8 +125,10 @@ impl UserService {
 
     /// 获取用户
     pub async fn get_user(&self, id: &str, tenant_id: &str) -> Result<UserModel, UserServiceError> {
-        UserEntity::find_by_id(id)
-            .filter(user::Column::TenantId.eq(tenant_id))
+        let uuid = Uuid::parse_str(id).map_err(|_| UserServiceError::NotFound)?;
+        let tenant_uuid = Uuid::parse_str(tenant_id).map_err(|_| UserServiceError::NotFound)?;
+        UserEntity::find_by_id(uuid)
+            .filter(user::Column::TenantId.eq(tenant_uuid))
             .one(self.db.as_ref())
             .await?
             .ok_or(UserServiceError::NotFound)

@@ -20,6 +20,7 @@ import {
   Header,
   Input,
   Modal,
+  Multiselect,
   Select,
   SpaceBetween,
   StatusIndicator,
@@ -67,7 +68,9 @@ export interface CalculatedFieldEditorProps {
   /** 预览数据的回调 */
   onPreviewData?: (
     expression: string,
-    datasetId: string
+    datasetId: string,
+    groupBy?: string[],
+    orderBy?: Array<{ field: string; direction: 'asc' | 'desc' }>
   ) => Promise<{ columns: string[]; rows: unknown[][] }>;
 }
 
@@ -128,6 +131,13 @@ export const CalculatedFieldEditor: React.FC<CalculatedFieldEditorProps> = ({
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
   const [previewData, setPreviewData] = useState<{ columns: string[]; rows: unknown[][] } | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+
+  // GROUP BY 状态 - 用于聚合查询时的分组字段
+  const [groupByFields, setGroupByFields] = useState<string[]>([]);
+
+  // ORDER BY 状态 - 排序配置
+  const [orderByField, setOrderByField] = useState<string>('calculated_result');
+  const [orderByDirection, setOrderByDirection] = useState<'asc' | 'desc'>('desc');
 
   // 编辑器插入函数引用
   const insertTextRef = useRef<((text: string) => void) | null>(null);
@@ -200,7 +210,13 @@ export const CalculatedFieldEditor: React.FC<CalculatedFieldEditorProps> = ({
     setPreviewError(null);
 
     try {
-      const data = await onPreviewData(formData.expression, datasetId);
+      // 构建排序配置
+      const orderBy = orderByField
+        ? [{ field: orderByField, direction: orderByDirection }]
+        : [];
+
+      // 传递 groupByFields 和 orderBy 用于聚合查询
+      const data = await onPreviewData(formData.expression, datasetId, groupByFields, orderBy);
       setPreviewData(data);
     } catch (error) {
       setPreviewError(error instanceof Error ? error.message : '加载预览数据失败');
@@ -208,7 +224,7 @@ export const CalculatedFieldEditor: React.FC<CalculatedFieldEditorProps> = ({
     } finally {
       setIsLoadingPreview(false);
     }
-  }, [onPreviewData, datasetId, formData.expression]);
+  }, [onPreviewData, datasetId, formData.expression, groupByFields, orderByField, orderByDirection]);
 
   // 插入函数
   const handleInsertFunction = useCallback((text: string) => {
@@ -491,55 +507,132 @@ export const CalculatedFieldEditor: React.FC<CalculatedFieldEditorProps> = ({
                 label: '数据预览',
                 content: (
                   <Box padding="m">
-                    {isLoadingPreview ? (
-                      <Box textAlign="center" padding="l">
-                        <Spinner size="large" />
-                        <Box variant="p">正在加载预览数据...</Box>
-                      </Box>
-                    ) : previewError ? (
-                      <Alert type="error">{previewError}</Alert>
-                    ) : previewData ? (
-                      <Table
-                        columnDefinitions={previewData.columns.map((col) => ({
-                          id: col,
-                          header: col,
-                          cell: (item: Record<string, unknown>) => {
-                            const value = item[col];
-                            if (value === null || value === undefined) {
-                              return (
-                                <span
-                                  style={{
-                                    color: '#888',
-                                    fontStyle: 'italic',
-                                  }}
-                                >
-                                  NULL
-                                </span>
-                              );
+                    <SpaceBetween size="m">
+                      {/* GROUP BY 字段选择器 - 用于聚合查询 */}
+                      <FormField
+                        label="分组字段 (GROUP BY)"
+                        description="选择用于分组的字段，适用于包含聚合函数（SUM、AVG、COUNT 等）的表达式"
+                      >
+                        <Multiselect
+                          selectedOptions={groupByFields.map(f => ({
+                            value: f,
+                            label: availableFields.find(af => af.name === f)?.displayName || f
+                          }))}
+                          onChange={({ detail }) => {
+                            setGroupByFields(detail.selectedOptions.map(o => o.value || ''));
+                          }}
+                          options={availableFields.map(f => ({
+                            value: f.name,
+                            label: f.displayName || f.name,
+                            description: f.dataType
+                          }))}
+                          placeholder="选择分组字段..."
+                          filteringType="auto"
+                        />
+                      </FormField>
+
+                      {/* ORDER BY 排序配置 */}
+                      <ColumnLayout columns={2}>
+                        <FormField
+                          label="排序字段 (ORDER BY)"
+                          description="选择用于排序的字段"
+                        >
+                          <Select
+                            selectedOption={
+                              orderByField
+                                ? {
+                                    value: orderByField,
+                                    label: orderByField === 'calculated_result'
+                                      ? '计算结果'
+                                      : availableFields.find(f => f.name === orderByField)?.displayName || orderByField
+                                  }
+                                : null
                             }
-                            return String(value);
-                          },
-                        }))}
-                        items={previewData.rows.map((row, i) => {
-                          const obj: Record<string, unknown> = { _index: i };
-                          previewData.columns.forEach((col, j) => {
-                            obj[col] = row[j];
-                          });
-                          return obj;
-                        })}
-                        variant="embedded"
-                        stripedRows
-                        empty={
-                          <Box textAlign="center" padding="l" color="text-status-inactive">
-                            点击"预览数据"按钮查看计算结果
-                          </Box>
-                        }
-                      />
-                    ) : (
-                      <Box textAlign="center" padding="l" color="text-status-inactive">
-                        点击"预览数据"按钮查看计算结果
-                      </Box>
-                    )}
+                            onChange={({ detail }) => {
+                              setOrderByField(detail.selectedOption?.value || '');
+                            }}
+                            options={[
+                              { value: 'calculated_result', label: '计算结果' },
+                              ...availableFields.map(f => ({
+                                value: f.name,
+                                label: f.displayName || f.name
+                              }))
+                            ]}
+                            placeholder="选择排序字段..."
+                          />
+                        </FormField>
+
+                        <FormField
+                          label="排序方向"
+                          description="升序或降序"
+                        >
+                          <Select
+                            selectedOption={{
+                              value: orderByDirection,
+                              label: orderByDirection === 'desc' ? '降序 (DESC)' : '升序 (ASC)'
+                            }}
+                            onChange={({ detail }) => {
+                              setOrderByDirection(detail.selectedOption?.value as 'asc' | 'desc');
+                            }}
+                            options={[
+                              { value: 'desc', label: '降序 (DESC)' },
+                              { value: 'asc', label: '升序 (ASC)' }
+                            ]}
+                          />
+                        </FormField>
+                      </ColumnLayout>
+
+                      {/* 预览数据表格 */}
+                      {isLoadingPreview ? (
+                        <Box textAlign="center" padding="l">
+                          <Spinner size="large" />
+                          <Box variant="p">正在加载预览数据...</Box>
+                        </Box>
+                      ) : previewError ? (
+                        <Alert type="error">{previewError}</Alert>
+                      ) : previewData ? (
+                        <Table
+                          columnDefinitions={previewData.columns.map((col) => ({
+                            id: col,
+                            header: col,
+                            cell: (item: Record<string, unknown>) => {
+                              const value = item[col];
+                              if (value === null || value === undefined) {
+                                return (
+                                  <span
+                                    style={{
+                                      color: '#888',
+                                      fontStyle: 'italic',
+                                    }}
+                                  >
+                                    NULL
+                                  </span>
+                                );
+                              }
+                              return String(value);
+                            },
+                          }))}
+                          items={previewData.rows.map((row, i) => {
+                            const obj: Record<string, unknown> = { _index: i };
+                            previewData.columns.forEach((col, j) => {
+                              obj[col] = row[j];
+                            });
+                            return obj;
+                          })}
+                          variant="embedded"
+                          stripedRows
+                          empty={
+                            <Box textAlign="center" padding="l" color="text-status-inactive">
+                              点击"预览数据"按钮查看计算结果
+                            </Box>
+                          }
+                        />
+                      ) : (
+                        <Box textAlign="center" padding="l" color="text-status-inactive">
+                          点击"预览数据"按钮查看计算结果
+                        </Box>
+                      )}
+                    </SpaceBetween>
                   </Box>
                 ),
               },

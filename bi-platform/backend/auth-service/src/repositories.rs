@@ -6,14 +6,16 @@ use async_trait::async_trait;
 use chrono::Utc;
 use insightflow_common::{AppError, AppResult};
 use insightflow_domain::entities::user::{
-    ActiveModel as UserActiveModel, Column as UserColumn, Entity as UserEntity,
-    Model as UserModel, UserRole, UserStatus,
+    ActiveModel as UserActiveModel, Column as UserColumn, Entity as UserEntity, Model as UserModel,
+    UserStatus,
 };
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, Set,
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter,
+    Set,
 };
 use std::sync::Arc;
 use tracing::error;
+use uuid::Uuid;
 
 // ============================================================================
 // 用户仓储接口
@@ -51,6 +53,12 @@ pub trait UserRepository: Send + Sync {
 
     /// 检查邮箱是否已存在
     async fn email_exists(&self, email: &str) -> AppResult<bool>;
+
+    /// 更新用户名字
+    async fn update_name(&self, user_id: &str, name: &str) -> AppResult<()>;
+
+    /// 更新用户偏好设置
+    async fn update_preferences(&self, user_id: &str, preferences: serde_json::Value) -> AppResult<()>;
 }
 
 // ============================================================================
@@ -71,7 +79,14 @@ impl SeaOrmUserRepository {
 #[async_trait]
 impl UserRepository for SeaOrmUserRepository {
     async fn find_by_id(&self, id: &str) -> AppResult<Option<UserModel>> {
-        UserEntity::find_by_id(id)
+        let uuid = Uuid::parse_str(id).map_err(|e| {
+            error!("无效的用户 ID 格式: {}", e);
+            AppError::ValidationError {
+                message: format!("无效的用户 ID: {}", id),
+            }
+        })?;
+
+        UserEntity::find_by_id(uuid)
             .filter(UserColumn::DeletedAt.is_null())
             .one(self.db.as_ref())
             .await
@@ -110,13 +125,10 @@ impl UserRepository for SeaOrmUserRepository {
             deleted_at: Set(None),
         };
 
-        active_model
-            .insert(self.db.as_ref())
-            .await
-            .map_err(|e| {
-                error!("创建用户失败: {}", e);
-                AppError::DatabaseError(e.to_string())
-            })
+        active_model.insert(self.db.as_ref()).await.map_err(|e| {
+            error!("创建用户失败: {}", e);
+            AppError::DatabaseError(e.to_string())
+        })
     }
 
     async fn update(&self, user: &UserModel) -> AppResult<UserModel> {
@@ -136,22 +148,20 @@ impl UserRepository for SeaOrmUserRepository {
             deleted_at: Set(user.deleted_at),
         };
 
-        active_model
-            .update(self.db.as_ref())
-            .await
-            .map_err(|e| {
-                error!("更新用户失败: {}", e);
-                AppError::DatabaseError(e.to_string())
-            })
+        active_model.update(self.db.as_ref()).await.map_err(|e| {
+            error!("更新用户失败: {}", e);
+            AppError::DatabaseError(e.to_string())
+        })
     }
 
     async fn update_last_login(&self, user_id: &str) -> AppResult<()> {
-        let user = self.find_by_id(user_id).await?.ok_or_else(|| {
-            AppError::NotFound {
+        let user = self
+            .find_by_id(user_id)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
                 resource_type: "user".to_string(),
                 resource_id: user_id.to_string(),
-            }
-        })?;
+            })?;
 
         let mut active_model: UserActiveModel = user.into();
         active_model.last_login_at = Set(Some(Utc::now()));
@@ -166,12 +176,13 @@ impl UserRepository for SeaOrmUserRepository {
     }
 
     async fn update_password(&self, user_id: &str, password_hash: &str) -> AppResult<()> {
-        let user = self.find_by_id(user_id).await?.ok_or_else(|| {
-            AppError::NotFound {
+        let user = self
+            .find_by_id(user_id)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
                 resource_type: "user".to_string(),
                 resource_id: user_id.to_string(),
-            }
-        })?;
+            })?;
 
         let mut active_model: UserActiveModel = user.into();
         active_model.password_hash = Set(Some(password_hash.to_string()));
@@ -186,12 +197,13 @@ impl UserRepository for SeaOrmUserRepository {
     }
 
     async fn update_status(&self, user_id: &str, status: UserStatus) -> AppResult<()> {
-        let user = self.find_by_id(user_id).await?.ok_or_else(|| {
-            AppError::NotFound {
+        let user = self
+            .find_by_id(user_id)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
                 resource_type: "user".to_string(),
                 resource_id: user_id.to_string(),
-            }
-        })?;
+            })?;
 
         let mut active_model: UserActiveModel = user.into();
         active_model.status = Set(status);
@@ -206,12 +218,13 @@ impl UserRepository for SeaOrmUserRepository {
     }
 
     async fn soft_delete(&self, user_id: &str) -> AppResult<()> {
-        let user = self.find_by_id(user_id).await?.ok_or_else(|| {
-            AppError::NotFound {
+        let user = self
+            .find_by_id(user_id)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
                 resource_type: "user".to_string(),
                 resource_id: user_id.to_string(),
-            }
-        })?;
+            })?;
 
         let mut active_model: UserActiveModel = user.into();
         active_model.deleted_at = Set(Some(Utc::now()));
@@ -250,6 +263,48 @@ impl UserRepository for SeaOrmUserRepository {
 
         Ok(count > 0)
     }
+
+    async fn update_name(&self, user_id: &str, name: &str) -> AppResult<()> {
+        let user = self
+            .find_by_id(user_id)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
+                resource_type: "user".to_string(),
+                resource_id: user_id.to_string(),
+            })?;
+
+        let mut active_model: UserActiveModel = user.into();
+        active_model.name = Set(name.to_string());
+        active_model.updated_at = Set(Utc::now());
+
+        active_model.update(self.db.as_ref()).await.map_err(|e| {
+            error!("更新用户名字失败: {}", e);
+            AppError::DatabaseError(e.to_string())
+        })?;
+
+        Ok(())
+    }
+
+    async fn update_preferences(&self, user_id: &str, preferences: serde_json::Value) -> AppResult<()> {
+        let user = self
+            .find_by_id(user_id)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
+                resource_type: "user".to_string(),
+                resource_id: user_id.to_string(),
+            })?;
+
+        let mut active_model: UserActiveModel = user.into();
+        active_model.preferences = Set(Some(sea_orm::JsonValue::from(preferences)));
+        active_model.updated_at = Set(Utc::now());
+
+        active_model.update(self.db.as_ref()).await.map_err(|e| {
+            error!("更新用户偏好失败: {}", e);
+            AppError::DatabaseError(e.to_string())
+        })?;
+
+        Ok(())
+    }
 }
 
 // ============================================================================
@@ -276,7 +331,10 @@ pub mod mock {
 
         pub fn with_user(user: UserModel) -> Self {
             let repo = Self::new();
-            repo.users.write().unwrap().insert(user.id.clone(), user);
+            repo.users
+                .write()
+                .unwrap()
+                .insert(user.id.to_string(), user);
             repo
         }
     }
@@ -298,13 +356,13 @@ pub mod mock {
 
         async fn create(&self, user: &UserModel) -> AppResult<UserModel> {
             let mut users = self.users.write().unwrap();
-            users.insert(user.id.clone(), user.clone());
+            users.insert(user.id.to_string(), user.clone());
             Ok(user.clone())
         }
 
         async fn update(&self, user: &UserModel) -> AppResult<UserModel> {
             let mut users = self.users.write().unwrap();
-            users.insert(user.id.clone(), user.clone());
+            users.insert(user.id.to_string(), user.clone());
             Ok(user.clone())
         }
 
@@ -348,7 +406,7 @@ pub mod mock {
             let users = self.users.read().unwrap();
             Ok(users
                 .values()
-                .filter(|u| u.tenant_id == tenant_id && u.deleted_at.is_none())
+                .filter(|u| u.tenant_id == Uuid::parse_str(tenant_id).unwrap() && u.deleted_at.is_none())
                 .cloned()
                 .collect())
         }
@@ -359,24 +417,44 @@ pub mod mock {
                 .values()
                 .any(|u| u.email.to_lowercase() == email.to_lowercase() && u.deleted_at.is_none()))
         }
+
+        async fn update_name(&self, user_id: &str, name: &str) -> AppResult<()> {
+            let mut users = self.users.write().unwrap();
+            if let Some(user) = users.get_mut(user_id) {
+                user.name = name.to_string();
+                user.updated_at = Utc::now();
+            }
+            Ok(())
+        }
+
+        async fn update_preferences(&self, user_id: &str, preferences: serde_json::Value) -> AppResult<()> {
+            let mut users = self.users.write().unwrap();
+            if let Some(user) = users.get_mut(user_id) {
+                user.preferences = Some(sea_orm::JsonValue::from(preferences));
+                user.updated_at = Utc::now();
+            }
+            Ok(())
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use insightflow_domain::UserRole;
+
     use super::mock::InMemoryUserRepository;
     use super::*;
 
     fn create_test_user() -> UserModel {
         UserModel {
-            id: "user-1".to_string(),
-            tenant_id: "tenant-1".to_string(),
+            id: Uuid::parse_str("user-1").unwrap(),
+            tenant_id: Uuid::parse_str("tenant-1").unwrap(),
             email: "test@example.com".to_string(),
             password_hash: Some("hash".to_string()),
             name: "Test User".to_string(),
             avatar_url: None,
             status: UserStatus::Active,
-            role: UserRole::Viewer,
+            role: UserRole::Developer,
             preferences: None,
             last_login_at: None,
             created_at: Utc::now(),
@@ -403,7 +481,7 @@ mod tests {
         let found = repo.find_by_email("test@example.com").await.unwrap();
 
         assert!(found.is_some());
-        assert_eq!(found.unwrap().id, "user-1");
+        assert_eq!(found.unwrap().id, Uuid::parse_str("user-1").unwrap());
     }
 
     #[tokio::test]

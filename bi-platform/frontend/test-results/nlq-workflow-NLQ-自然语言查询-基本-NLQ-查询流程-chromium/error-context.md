@@ -1,0 +1,130 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e2]:
+  - banner [ref=e5]:
+    - generic [ref=e6]:
+      - link "InsightFlow Logo InsightFlow" [ref=e8] [cursor=pointer]:
+        - /url: /
+        - img "InsightFlow Logo" [ref=e9]
+        - generic [ref=e10]: InsightFlow
+      - generic [ref=e11]:
+        - button "Notifications" [ref=e14]:
+          - generic [ref=e15]:
+            - img
+        - button "Settings" [ref=e21] [cursor=pointer]:
+          - generic [ref=e22]:
+            - img
+        - button "系统管理员" [ref=e28] [cursor=pointer]:
+          - generic [ref=e29]:
+            - img
+          - generic [ref=e30]: 系统管理员
+          - generic [ref=e31]:
+            - img
+  - main [ref=e33]:
+    - navigation [ref=e34]:
+      - generic [ref=e35]:
+        - button [ref=e37] [cursor=pointer]:
+          - generic [ref=e38]:
+            - img
+        - generic [ref=e39]:
+          - heading "InsightFlow" [level=2] [ref=e40]:
+            - link "InsightFlow" [ref=e41] [cursor=pointer]:
+              - /url: /
+              - generic [ref=e42]: InsightFlow
+          - list [ref=e44]:
+            - listitem [ref=e45]:
+              - generic [ref=e46]:
+                - button "Home" [expanded] [ref=e50] [cursor=pointer]:
+                  - generic [ref=e52]:
+                    - img
+                  - generic [ref=e53]: Home
+                - group "Home" [ref=e54]:
+                  - list [ref=e55]:
+                    - listitem [ref=e56]:
+                      - link "Home" [ref=e57] [cursor=pointer]:
+                        - /url: /
+                    - listitem [ref=e58]:
+                      - link "Dashboards" [ref=e59] [cursor=pointer]:
+                        - /url: /dashboards
+                    - listitem [ref=e60]:
+                      - link "Reports" [ref=e61] [cursor=pointer]:
+                        - /url: /reports
+                    - listitem [ref=e62]:
+                      - link "Natural Language Query" [ref=e63] [cursor=pointer]:
+                        - /url: /nlq
+            - listitem [ref=e64]:
+              - generic [ref=e65]:
+                - button "Data Sources" [expanded] [ref=e69] [cursor=pointer]:
+                  - generic [ref=e71]:
+                    - img
+                  - generic [ref=e72]: Data Sources
+                - group "Data Sources" [ref=e73]:
+                  - list [ref=e74]:
+                    - listitem [ref=e75]:
+                      - link "Data Sources" [ref=e76] [cursor=pointer]:
+                        - /url: /datasources
+                    - listitem [ref=e77]:
+                      - link "Datasets" [ref=e78] [cursor=pointer]:
+                        - /url: /datasets
+                    - listitem [ref=e79]:
+                      - link "ETL Designer" [ref=e80] [cursor=pointer]:
+                        - /url: /etl
+            - listitem [ref=e81]:
+              - generic [ref=e82]:
+                - button "Settings" [expanded] [ref=e86] [cursor=pointer]:
+                  - generic [ref=e88]:
+                    - img
+                  - generic [ref=e89]: Settings
+                - group "Settings" [ref=e90]:
+                  - list [ref=e91]:
+                    - listitem [ref=e92]:
+                      - link "Settings" [ref=e93] [cursor=pointer]:
+                        - /url: /settings
+    - generic [ref=e95]:
+      - generic [ref=e97]:
+        - heading "Welcome to InsightFlow, 系统管理员" [level=1] [ref=e100]:
+          - generic [ref=e101]: Welcome to InsightFlow, 系统管理员
+        - paragraph [ref=e102]: Your intelligent business analytics platform
+      - generic [ref=e105]:
+        - heading "Quick Start" [level=2] [ref=e110]
+        - generic [ref=e113]:
+          - generic:
+            - generic [ref=e115]:
+              - generic [ref=e116]: Dashboards
+              - generic [ref=e117]: "12"
+            - generic [ref=e119]:
+              - generic [ref=e120]: Reports
+              - generic [ref=e121]: "28"
+            - generic [ref=e123]:
+              - generic [ref=e124]: Data Sources
+              - generic [ref=e125]: "8"
+            - generic [ref=e127]:
+              - generic [ref=e128]: Datasets
+              - generic [ref=e129]: "15"
+      - heading "Quick Start" [level=2] [ref=e134]
+      - list [ref=e142]:
+        - listitem [ref=e143]:
+          - generic [ref=e144]:
+            - button "Create Dashboard" [ref=e147]
+            - generic [ref=e149]: No widgets yet. Click 'Add Widget' to get started.
+            - button "Create" [ref=e152] [cursor=pointer]
+        - listitem [ref=e153]:
+          - generic [ref=e154]:
+            - button "Create Data Source" [ref=e157]
+            - generic [ref=e159]: Test Connection
+            - button "Create" [ref=e162] [cursor=pointer]
+        - listitem [ref=e163]:
+          - generic [ref=e164]:
+            - button "Create Dataset" [ref=e167]
+            - generic [ref=e169]: Fields
+            - button "Create" [ref=e172] [cursor=pointer]
+        - listitem [ref=e173]:
+          - generic [ref=e174]:
+            - button "Create Report" [ref=e177]
+            - generic [ref=e179]: Schedule
+            - button "Create" [ref=e182] [cursor=pointer]
+      - generic [ref=e185]:
+        - heading "Recent Dashboards" [level=2] [ref=e190]
+        - generic [ref=e193]: No data
+```

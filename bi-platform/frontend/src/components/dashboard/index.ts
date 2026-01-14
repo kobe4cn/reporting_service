@@ -66,8 +66,28 @@ export type {
 } from './widget';
 
 // 筛选器组件
-export { DashboardFilters, FilterDropdown } from './filter';
-export type { DashboardFiltersProps, FilterDropdownProps } from './filter';
+export {
+  DashboardFilters,
+  FilterDropdown,
+  FilterBookmarks,
+  BookmarkSelector,
+  FilterProvider,
+  useFilterContext,
+  useFilter,
+  useFilterSubscription,
+  useActiveFilters,
+} from './filter';
+export type {
+  DashboardFiltersProps,
+  FilterDropdownProps,
+  FilterBookmark,
+  FilterBookmarksProps,
+  BookmarkSelectorProps,
+  FilterChangeSource,
+  FilterChangeEvent,
+  FilterState,
+  FilterProviderProps,
+} from './filter';
 
 // 钻取分析组件
 export {
@@ -95,3 +115,15 @@ export type {
   LinkageConfig,
   HighlightState,
 } from './linkage';
+
+// 查看器组件
+export {
+  DashboardFullscreen,
+  FullscreenTrigger,
+  useFullscreen,
+} from './viewer';
+export type {
+  FullscreenConfig,
+  DashboardFullscreenProps,
+  FullscreenTriggerProps,
+} from './viewer';

@@ -5,11 +5,11 @@
 use crate::models::*;
 use crate::services::{StreamingError, StreamingService};
 use axum::{
+    Json, Router,
     extract::{Path, Query, State},
     http::StatusCode,
     response::IntoResponse,
     routing::{delete, get, post, put},
-    Json, Router,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -26,18 +26,18 @@ pub fn create_router(state: AppState) -> Router {
         // 流定义管理
         .route("/api/v1/streams", get(list_streams).post(create_stream))
         .route(
-            "/api/v1/streams/:id",
+            "/api/v1/streams/{id}",
             get(get_stream).put(update_stream).delete(delete_stream),
         )
         // 流控制
-        .route("/api/v1/streams/:id/actions", post(execute_action))
-        .route("/api/v1/streams/:id/start", post(start_stream))
-        .route("/api/v1/streams/:id/stop", post(stop_stream))
-        .route("/api/v1/streams/:id/pause", post(pause_stream))
-        .route("/api/v1/streams/:id/resume", post(resume_stream))
+        .route("/api/v1/streams/{id}/actions", post(execute_action))
+        .route("/api/v1/streams/{id}/start", post(start_stream))
+        .route("/api/v1/streams/{id}/stop", post(stop_stream))
+        .route("/api/v1/streams/{id}/pause", post(pause_stream))
+        .route("/api/v1/streams/{id}/resume", post(resume_stream))
         // 指标和状态
-        .route("/api/v1/streams/:id/metrics", get(get_metrics))
-        .route("/api/v1/streams/:id/state", get(get_runtime_state))
+        .route("/api/v1/streams/{id}/metrics", get(get_metrics))
+        .route("/api/v1/streams/{id}/state", get(get_runtime_state))
         // 批量操作
         .route("/api/v1/streams/batch/start", post(batch_start))
         .route("/api/v1/streams/batch/stop", post(batch_stop))
@@ -144,10 +144,7 @@ async fn create_stream(
 }
 
 /// 获取流定义
-async fn get_stream(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> impl IntoResponse {
+async fn get_stream(State(state): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
     match state.streaming_service.get_stream(&id).await {
         Some(stream) => (StatusCode::OK, Json(ApiResponse::ok(stream))),
         None => (
@@ -182,7 +179,11 @@ async fn list_streams(
 
     // 分页
     let start = ((page - 1) * page_size) as usize;
-    let items: Vec<_> = streams.into_iter().skip(start).take(page_size as usize).collect();
+    let items: Vec<_> = streams
+        .into_iter()
+        .skip(start)
+        .take(page_size as usize)
+        .collect();
 
     let response = PaginatedResponse {
         items,
@@ -218,10 +219,7 @@ async fn update_stream(
 }
 
 /// 删除流定义
-async fn delete_stream(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> impl IntoResponse {
+async fn delete_stream(State(state): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
     match state.streaming_service.delete_stream(&id).await {
         Ok(()) => (StatusCode::NO_CONTENT, Json(ApiResponse::ok(()))),
         Err(e) => {
@@ -258,10 +256,7 @@ async fn execute_action(
 }
 
 /// 启动流
-async fn start_stream(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> impl IntoResponse {
+async fn start_stream(State(state): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
     match state.streaming_service.start_stream(&id).await {
         Ok(()) => (StatusCode::OK, Json(ApiResponse::ok(()))),
         Err(e) => {
@@ -276,10 +271,7 @@ async fn start_stream(
 }
 
 /// 停止流
-async fn stop_stream(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> impl IntoResponse {
+async fn stop_stream(State(state): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
     match state.streaming_service.stop_stream(&id).await {
         Ok(()) => (StatusCode::OK, Json(ApiResponse::ok(()))),
         Err(e) => {
@@ -294,10 +286,7 @@ async fn stop_stream(
 }
 
 /// 暂停流
-async fn pause_stream(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> impl IntoResponse {
+async fn pause_stream(State(state): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
     match state.streaming_service.pause_stream(&id).await {
         Ok(()) => (StatusCode::OK, Json(ApiResponse::ok(()))),
         Err(e) => {
@@ -312,10 +301,7 @@ async fn pause_stream(
 }
 
 /// 恢复流
-async fn resume_stream(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> impl IntoResponse {
+async fn resume_stream(State(state): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
     match state.streaming_service.resume_stream(&id).await {
         Ok(()) => (StatusCode::OK, Json(ApiResponse::ok(()))),
         Err(e) => {
@@ -330,10 +316,7 @@ async fn resume_stream(
 }
 
 /// 获取流指标
-async fn get_metrics(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> impl IntoResponse {
+async fn get_metrics(State(state): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
     match state.streaming_service.get_metrics(&id).await {
         Some(metrics) => (StatusCode::OK, Json(ApiResponse::ok(metrics))),
         None => (

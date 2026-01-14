@@ -24,13 +24,30 @@ export interface ReportListParams extends PageRequest {
   dashboardId?: string;
 }
 
-// 创建报表请求
+// 创建报表请求（与后端 CreateReportRequest 对应）
 export interface CreateReportRequest {
   name: string;
   description?: string;
-  dashboardId: string;
-  config: Partial<ReportConfig>;
+  dashboardId?: string;
+  reportType?: string;
+  templateId?: string;
+  config: {
+    format?: string;
+    filters?: Array<{
+      fieldId: string;
+      operator: string;
+      value: unknown;
+    }>;
+    parameters?: Record<string, unknown>;
+    includedWidgets?: string[];
+    timeRange?: unknown;
+  };
   schedule?: Partial<ReportSchedule>;
+  distribution?: {
+    channels?: unknown[];
+    onFailure?: string;
+    retryCount?: number;
+  };
 }
 
 // 更新报表请求
@@ -245,4 +262,36 @@ export const reportService = {
       templateId,
       ...data,
     }),
+
+  // ============ 仪表板导出 ============
+
+  /**
+   * 直接导出仪表板为文件
+   * POST /api/v1/reports/dashboard/:dashboardId/export
+   * 不创建报表记录，直接返回导出文件
+   */
+  exportDashboard: (dashboardId: string, format: ExportFormat, options?: {
+    includedWidgets?: string[];
+    filters?: Record<string, unknown>;
+  }): Promise<Blob> =>
+    apiClient.post(`${BASE_PATH}/dashboard/${dashboardId}/export`, {
+      format,
+      ...options,
+    }, {
+      responseType: 'blob',
+    }),
+
+  /**
+   * 从仪表板创建报表并立即执行导出
+   * POST /api/v1/reports/dashboard/:dashboardId/export-as-report
+   * 创建报表记录并执行，返回执行信息
+   */
+  exportDashboardAsReport: (dashboardId: string, data: {
+    name: string;
+    description?: string;
+    format: ExportFormat;
+    includedWidgets?: string[];
+    schedule?: Partial<ReportSchedule>;
+  }): Promise<{ report: Report; execution: ReportExecution }> =>
+    apiClient.post(`${BASE_PATH}/dashboard/${dashboardId}/export-as-report`, data),
 };

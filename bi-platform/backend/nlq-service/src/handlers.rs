@@ -1,20 +1,23 @@
 //! NLQ 服务 HTTP API 处理器
 
+use crate::glossary_handlers::*;
 use crate::models::*;
 use crate::services::{NlqError, NlqService};
 use axum::{
+    Json, Router,
     extract::{Path, State},
     http::StatusCode,
     response::IntoResponse,
-    routing::{get, post},
-    Json, Router,
+    routing::{delete, get, post, put},
 };
+use insightflow_common::error::AppError;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 /// 应用状态
 pub struct AppState {
     pub service: NlqService,
+    pub glossary_service: crate::glossary::GlossaryService,
 }
 
 /// API 响应包装
@@ -56,14 +59,60 @@ impl NlqError {
     }
 }
 
+/// AppError 的包装类型，用于实现 IntoResponse
+pub struct ApiAppError(pub AppError);
+
+impl From<AppError> for ApiAppError {
+    fn from(err: AppError) -> Self {
+        ApiAppError(err)
+    }
+}
+
+impl IntoResponse for ApiAppError {
+    fn into_response(self) -> axum::response::Response {
+        let status = match self.0.http_status() {
+            400 => StatusCode::BAD_REQUEST,
+            401 => StatusCode::UNAUTHORIZED,
+            403 => StatusCode::FORBIDDEN,
+            404 => StatusCode::NOT_FOUND,
+            408 => StatusCode::REQUEST_TIMEOUT,
+            409 => StatusCode::CONFLICT,
+            413 => StatusCode::PAYLOAD_TOO_LARGE,
+            429 => StatusCode::TOO_MANY_REQUESTS,
+            502 => StatusCode::BAD_GATEWAY,
+            _ => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+
+        let body = serde_json::json!({
+            "success": false,
+            "error": self.0.to_string(),
+            "code": self.0.error_code(),
+        });
+
+        (status, Json(body)).into_response()
+    }
+}
+
 /// 创建路由
 pub fn create_router(state: Arc<AppState>) -> Router {
     Router::new()
+        // NLQ 查询相关路由
         .route("/query", post(process_query))
         .route("/sessions", post(create_session))
         .route("/sessions/{id}", get(get_session))
         .route("/sessions/{id}/feedback", post(submit_feedback))
         .route("/contexts", post(register_context))
+        // 术语库相关路由
+        .route("/glossary/terms", post(create_term))
+        .route("/glossary/terms", get(list_terms))
+        .route("/glossary/terms/{id}", get(get_term))
+        .route("/glossary/terms/{id}", put(update_term))
+        .route("/glossary/terms/{id}", delete(delete_term))
+        .route("/glossary/terms/import", post(bulk_import_terms))
+        .route("/glossary/terms/export", get(export_terms))
+        .route("/glossary/terms/search", post(search_terms))
+        .route("/glossary/stats", get(get_glossary_stats))
+        // 健康检查
         .route("/health", get(health_check))
         .with_state(state)
 }
@@ -75,7 +124,10 @@ async fn process_query(
 ) -> impl IntoResponse {
     match state.service.process_query(request).await {
         Ok(response) => (StatusCode::OK, Json(ApiResponse::success(response))),
-        Err(e) => (e.status_code(), Json(ApiResponse::<NlqResponse>::error(e.to_string()))),
+        Err(e) => (
+            e.status_code(),
+            Json(ApiResponse::<NlqResponse>::error(e.to_string())),
+        ),
     }
 }
 
@@ -141,7 +193,10 @@ async fn submit_feedback(
         .await
     {
         Ok(()) => (StatusCode::OK, Json(ApiResponse::success(()))),
-        Err(e) => (e.status_code(), Json(ApiResponse::<()>::error(e.to_string()))),
+        Err(e) => (
+            e.status_code(),
+            Json(ApiResponse::<()>::error(e.to_string())),
+        ),
     }
 }
 
@@ -180,7 +235,11 @@ mod tests {
 
     fn create_test_app() -> Router {
         let service = NlqService::new(&LlmConfig::default());
-        let state = Arc::new(AppState { service });
+        let glossary_service = crate::glossary::GlossaryService::new();
+        let state = Arc::new(AppState {
+            service,
+            glossary_service,
+        });
         create_router(state)
     }
 

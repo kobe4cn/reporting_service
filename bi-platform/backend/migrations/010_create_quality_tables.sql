@@ -3,6 +3,9 @@
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
+-- 创建 quality schema
+CREATE SCHEMA IF NOT EXISTS quality;
+
 -- 质量规则表
 CREATE TABLE IF NOT EXISTS quality.quality_rules (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

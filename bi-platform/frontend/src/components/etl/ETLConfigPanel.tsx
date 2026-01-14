@@ -33,7 +33,14 @@ import type {
   FilterNodeConfig,
   AggregateNodeConfig,
   JoinNodeConfig,
+  UnionNodeConfig,
+  SortNodeConfig,
+  DeduplicateNodeConfig,
+  LookupNodeConfig,
+  ExpressionNodeConfig,
+  ScriptNodeConfig,
   DestinationNodeConfig,
+  SplitNodeConfig,
   FieldMapping,
   SourceType,
   DestinationType,
@@ -335,6 +342,129 @@ function validateJoinConfig(config: JoinNodeConfig): ValidationResult {
 
   if (config.leftKey && config.rightKey && config.leftKey.length !== config.rightKey.length) {
     errors.push('左右联接键数量必须相等');
+  }
+
+  return { isValid: errors.length === 0, errors };
+}
+
+/**
+ * 验证合并节点配置
+ */
+function validateUnionConfig(config: UnionNodeConfig): ValidationResult {
+  const errors: string[] = [];
+
+  if (!config.unionType) {
+    errors.push('请选择合并类型');
+  }
+
+  return { isValid: errors.length === 0, errors };
+}
+
+/**
+ * 验证排序节点配置
+ */
+function validateSortConfig(config: SortNodeConfig): ValidationResult {
+  const errors: string[] = [];
+
+  if (!config.sortFields || config.sortFields.length === 0) {
+    errors.push('请添加至少一个排序字段');
+  } else {
+    config.sortFields.forEach((sortField, index) => {
+      if (!sortField.field) {
+        errors.push(`排序 ${index + 1}: 请选择字段`);
+      }
+      if (!sortField.direction) {
+        errors.push(`排序 ${index + 1}: 请选择排序方向`);
+      }
+    });
+  }
+
+  return { isValid: errors.length === 0, errors };
+}
+
+/**
+ * 验证去重节点配置
+ */
+function validateDeduplicateConfig(config: DeduplicateNodeConfig): ValidationResult {
+  const errors: string[] = [];
+
+  if (!config.keyFields || config.keyFields.length === 0) {
+    errors.push('请选择至少一个键字段');
+  }
+
+  if (!config.keepStrategy) {
+    errors.push('请选择保留策略');
+  }
+
+  return { isValid: errors.length === 0, errors };
+}
+
+/**
+ * 验证查找节点配置
+ */
+function validateLookupConfig(config: LookupNodeConfig): ValidationResult {
+  const errors: string[] = [];
+
+  if (!config.lookupDataSourceId) {
+    errors.push('请选择查找数据源');
+  }
+
+  if (!config.lookupTableName) {
+    errors.push('请输入查找表名');
+  }
+
+  if (!config.mainKey || config.mainKey.length === 0) {
+    errors.push('请选择主表键字段');
+  }
+
+  if (!config.lookupKey || config.lookupKey.length === 0) {
+    errors.push('请输入查找表键字段');
+  }
+
+  if (!config.returnFields || config.returnFields.length === 0) {
+    errors.push('请选择至少一个返回字段');
+  }
+
+  return { isValid: errors.length === 0, errors };
+}
+
+/**
+ * 验证表达式节点配置
+ */
+function validateExpressionConfig(config: ExpressionNodeConfig): ValidationResult {
+  const errors: string[] = [];
+
+  if (!config.expressions || config.expressions.length === 0) {
+    errors.push('请添加至少一个表达式');
+  } else {
+    config.expressions.forEach((expr, index) => {
+      if (!expr.outputField) {
+        errors.push(`表达式 ${index + 1}: 请输入输出字段名`);
+      }
+      if (!expr.expression) {
+        errors.push(`表达式 ${index + 1}: 请输入表达式`);
+      }
+      if (!expr.dataType) {
+        errors.push(`表达式 ${index + 1}: 请选择数据类型`);
+      }
+    });
+  }
+
+  return { isValid: errors.length === 0, errors };
+}
+
+/**
+ * 验证脚本节点配置
+ */
+function validateScriptConfig(config: ScriptNodeConfig): ValidationResult {
+  const errors: string[] = [];
+
+  if (!config.language) {
+    errors.push('请选择脚本语言');
+  }
+
+  if (!config.code || config.code.trim().length === 0) {
+    errors.push('请输入脚本代码');
   }
 
   return { isValid: errors.length === 0, errors };
@@ -1459,6 +1589,871 @@ const DestinationConfigForm: React.FC<DestinationConfigFormProps> = ({
 };
 
 // ============================================================================
+// 子组件：合并配置
+// ============================================================================
+
+interface UnionConfigFormProps {
+  config: UnionNodeConfig;
+  onChange: (config: UnionNodeConfig) => void;
+  availableFields?: string[];
+  readOnly?: boolean;
+}
+
+const UnionConfigForm: React.FC<UnionConfigFormProps> = ({
+  config,
+  onChange,
+  availableFields = [],
+  readOnly = false,
+}) => {
+  const updateConfig = useCallback(
+    (updates: Partial<UnionNodeConfig>) => {
+      onChange({ ...config, ...updates });
+    },
+    [config, onChange]
+  );
+
+  return (
+    <SpaceBetween size="m">
+      <FormField label="合并类型" description="选择数据流的合并方式">
+        <Select
+          selectedOption={
+            config.unionType === 'all'
+              ? { label: '保留所有行 (ALL)', value: 'all' }
+              : { label: '去重 (DISTINCT)', value: 'distinct' }
+          }
+          onChange={(e) =>
+            updateConfig({ unionType: e.detail.selectedOption?.value as 'all' | 'distinct' })
+          }
+          options={[
+            { label: '保留所有行 (ALL)', value: 'all' },
+            { label: '去重 (DISTINCT)', value: 'distinct' },
+          ]}
+          disabled={readOnly}
+        />
+      </FormField>
+
+      <Alert type="info">
+        合并节点将合并多个输入数据流。所有输入数据流的字段结构必须一致。
+      </Alert>
+    </SpaceBetween>
+  );
+};
+
+// ============================================================================
+// 子组件：排序配置
+// ============================================================================
+
+interface SortConfigFormProps {
+  config: SortNodeConfig;
+  onChange: (config: SortNodeConfig) => void;
+  availableFields?: string[];
+  readOnly?: boolean;
+}
+
+const SortConfigForm: React.FC<SortConfigFormProps> = ({
+  config,
+  onChange,
+  availableFields = [],
+  readOnly = false,
+}) => {
+  const updateConfig = useCallback(
+    (updates: Partial<SortNodeConfig>) => {
+      onChange({ ...config, ...updates });
+    },
+    [config, onChange]
+  );
+
+  const fieldOptions: SelectProps.Option[] = availableFields.map((f) => ({
+    label: f,
+    value: f,
+  }));
+
+  // 添加排序字段
+  const addSortField = useCallback(() => {
+    updateConfig({
+      sortFields: [
+        ...(config.sortFields || []),
+        { field: '', direction: 'asc', nullsFirst: true },
+      ],
+    });
+  }, [config.sortFields, updateConfig]);
+
+  // 更新排序字段
+  const updateSortField = useCallback(
+    (index: number, updates: Partial<SortNodeConfig['sortFields'][0]>) => {
+      const sortFields = [...(config.sortFields || [])];
+      sortFields[index] = { ...sortFields[index], ...updates };
+      updateConfig({ sortFields });
+    },
+    [config.sortFields, updateConfig]
+  );
+
+  // 删除排序字段
+  const removeSortField = useCallback(
+    (index: number) => {
+      const sortFields = [...(config.sortFields || [])];
+      sortFields.splice(index, 1);
+      updateConfig({ sortFields });
+    },
+    [config.sortFields, updateConfig]
+  );
+
+  return (
+    <SpaceBetween size="m">
+      <FormField label="排序规则" description="配置数据排序的规则（按顺序应用）">
+        <SpaceBetween size="m">
+          {(config.sortFields || []).map((sortField, index) => (
+            <div
+              key={index}
+              style={{
+                padding: '12px',
+                borderRadius: '8px',
+                backgroundColor: '#f5f5f5',
+                border: '1px solid #e0e0e0',
+              }}
+            >
+              <ColumnLayout columns={3} variant="text-grid">
+                <FormField label="字段">
+                  <Select
+                    selectedOption={
+                      fieldOptions.find((o) => o.value === sortField.field) || null
+                    }
+                    onChange={(e) =>
+                      updateSortField(index, { field: e.detail.selectedOption?.value as string })
+                    }
+                    options={fieldOptions}
+                    placeholder="选择字段"
+                    disabled={readOnly}
+                  />
+                </FormField>
+
+                <FormField label="方向">
+                  <Select
+                    selectedOption={
+                      sortField.direction === 'desc'
+                        ? { label: '降序 (DESC)', value: 'desc' }
+                        : { label: '升序 (ASC)', value: 'asc' }
+                    }
+                    onChange={(e) =>
+                      updateSortField(index, {
+                        direction: e.detail.selectedOption?.value as 'asc' | 'desc',
+                      })
+                    }
+                    options={[
+                      { label: '升序 (ASC)', value: 'asc' },
+                      { label: '降序 (DESC)', value: 'desc' },
+                    ]}
+                    disabled={readOnly}
+                  />
+                </FormField>
+
+                <Box padding={{ top: 'l' }}>
+                  <Button
+                    iconName="remove"
+                    variant="icon"
+                    onClick={() => removeSortField(index)}
+                    disabled={readOnly}
+                    ariaLabel="删除"
+                  />
+                </Box>
+              </ColumnLayout>
+
+              <FormField label="空值处理">
+                <Toggle
+                  checked={sortField.nullsFirst ?? true}
+                  onChange={(e) =>
+                    updateSortField(index, { nullsFirst: e.detail.checked })
+                  }
+                  disabled={readOnly}
+                >
+                  空值排在最前
+                </Toggle>
+              </FormField>
+            </div>
+          ))}
+
+          {!readOnly && (
+            <Button iconName="add-plus" onClick={addSortField}>
+              添加排序字段
+            </Button>
+          )}
+
+          {(!config.sortFields || config.sortFields.length === 0) && (
+            <Box textAlign="center" color="text-body-secondary" padding="m">
+              暂无排序规则，点击上方按钮添加
+            </Box>
+          )}
+        </SpaceBetween>
+      </FormField>
+    </SpaceBetween>
+  );
+};
+
+// ============================================================================
+// 子组件：去重配置
+// ============================================================================
+
+interface DeduplicateConfigFormProps {
+  config: DeduplicateNodeConfig;
+  onChange: (config: DeduplicateNodeConfig) => void;
+  availableFields?: string[];
+  readOnly?: boolean;
+}
+
+const DeduplicateConfigForm: React.FC<DeduplicateConfigFormProps> = ({
+  config,
+  onChange,
+  availableFields = [],
+  readOnly = false,
+}) => {
+  const updateConfig = useCallback(
+    (updates: Partial<DeduplicateNodeConfig>) => {
+      onChange({ ...config, ...updates });
+    },
+    [config, onChange]
+  );
+
+  const fieldOptions: SelectProps.Option[] = availableFields.map((f) => ({
+    label: f,
+    value: f,
+  }));
+
+  return (
+    <SpaceBetween size="m">
+      <FormField label="键字段" description="选择用于识别重复行的字段">
+        <Select
+          selectedOption={null}
+          onChange={(e) => {
+            const field = e.detail.selectedOption?.value as string;
+            if (field && !config.keyFields?.includes(field)) {
+              updateConfig({ keyFields: [...(config.keyFields || []), field] });
+            }
+          }}
+          options={fieldOptions.filter((f) => !config.keyFields?.includes(f.value as string))}
+          placeholder="选择键字段"
+          disabled={readOnly}
+        />
+        {config.keyFields && config.keyFields.length > 0 && (
+          <Box margin={{ top: 's' }}>
+            <TokenGroup
+              items={config.keyFields.map((f) => ({ label: f, value: f }))}
+              onDismiss={({ detail: { itemIndex } }) => {
+                const newFields = [...config.keyFields!];
+                newFields.splice(itemIndex, 1);
+                updateConfig({ keyFields: newFields });
+              }}
+              readOnly={readOnly}
+            />
+          </Box>
+        )}
+      </FormField>
+
+      <FormField label="保留策略" description="当出现重复记录时，保留哪一条">
+        <Select
+          selectedOption={
+            config.keepStrategy === 'first'
+              ? { label: '保留第一条', value: 'first' }
+              : config.keepStrategy === 'last'
+                ? { label: '保留最后一条', value: 'last' }
+                : { label: '保留任意一条', value: 'any' }
+          }
+          onChange={(e) =>
+            updateConfig({ keepStrategy: e.detail.selectedOption?.value as 'first' | 'last' | 'any' })
+          }
+          options={[
+            { label: '保留第一条', value: 'first' },
+            { label: '保留最后一条', value: 'last' },
+            { label: '保留任意一条', value: 'any' },
+          ]}
+          disabled={readOnly}
+        />
+      </FormField>
+
+      {config.keepStrategy === 'first' || config.keepStrategy === 'last' ? (
+        <FormField label="排序字段" description="当需要确定第一条/最后一条时，按这些字段排序">
+          <Select
+            selectedOption={null}
+            onChange={(e) => {
+              const field = e.detail.selectedOption?.value as string;
+              if (field) {
+                const orderBy = config.orderBy || [];
+                // 检查是否已存在
+                if (!orderBy.some((o) => o.field === field)) {
+                  updateConfig({
+                    orderBy: [...orderBy, { field, direction: 'asc' }],
+                  });
+                }
+              }
+            }}
+            options={fieldOptions.filter(
+              (f) => !config.orderBy?.some((o) => o.field === f.value as string)
+            )}
+            placeholder="选择排序字段"
+            disabled={readOnly}
+          />
+          {config.orderBy && config.orderBy.length > 0 && (
+            <Box margin={{ top: 's' }}>
+              <SpaceBetween size="s">
+                {config.orderBy.map((order, index) => (
+                  <div
+                    key={index}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      backgroundColor: '#f5f5f5',
+                    }}
+                  >
+                    <span>{order.field}</span>
+                    <Button
+                      iconName={order.direction === 'asc' ? 'caret-up-filled' : 'caret-down-filled'}
+                      variant="icon"
+                      onClick={() => {
+                        const newOrderBy = [...config.orderBy!];
+                        newOrderBy[index] = {
+                          ...newOrderBy[index],
+                          direction: order.direction === 'asc' ? 'desc' : 'asc',
+                        };
+                        updateConfig({ orderBy: newOrderBy });
+                      }}
+                      disabled={readOnly}
+                      ariaLabel={order.direction === 'asc' ? '升序' : '降序'}
+                    />
+                    <Button
+                      iconName="close"
+                      variant="icon"
+                      onClick={() => {
+                        const newOrderBy = [...config.orderBy!];
+                        newOrderBy.splice(index, 1);
+                        updateConfig({ orderBy: newOrderBy });
+                      }}
+                      disabled={readOnly}
+                      ariaLabel="删除"
+                    />
+                  </div>
+                ))}
+              </SpaceBetween>
+            </Box>
+          )}
+        </FormField>
+      ) : null}
+    </SpaceBetween>
+  );
+};
+
+// ============================================================================
+// 子组件：查找配置
+// ============================================================================
+
+interface LookupConfigFormProps {
+  config: LookupNodeConfig;
+  onChange: (config: LookupNodeConfig) => void;
+  dataSources?: { id: string; name: string; type: string }[];
+  availableFields?: string[];
+  readOnly?: boolean;
+}
+
+const LookupConfigForm: React.FC<LookupConfigFormProps> = ({
+  config,
+  onChange,
+  dataSources = [],
+  availableFields = [],
+  readOnly = false,
+}) => {
+  const updateConfig = useCallback(
+    (updates: Partial<LookupNodeConfig>) => {
+      onChange({ ...config, ...updates });
+    },
+    [config, onChange]
+  );
+
+  const dataSourceOptions: SelectProps.Option[] = dataSources.map((ds) => ({
+    label: `${ds.name} (${ds.type})`,
+    value: ds.id,
+  }));
+
+  const fieldOptions: SelectProps.Option[] = availableFields.map((f) => ({
+    label: f,
+    value: f,
+  }));
+
+  return (
+    <SpaceBetween size="m">
+      <FormField label="查找数据源" description="选择要查找的维度表数据源">
+        <Select
+          selectedOption={dataSourceOptions.find((o) => o.value === config.lookupDataSourceId) || null}
+          onChange={(e) => updateConfig({ lookupDataSourceId: e.detail.selectedOption?.value as string })}
+          options={dataSourceOptions}
+          placeholder="选择数据源"
+          filteringType="auto"
+          disabled={readOnly}
+        />
+      </FormField>
+
+      <FormField label="查找表名" description="输入要查找的表名称">
+        <Input
+          value={config.lookupTableName || ''}
+          onChange={(e) => updateConfig({ lookupTableName: e.detail.value })}
+          placeholder="schema.lookup_table"
+          disabled={readOnly}
+        />
+      </FormField>
+
+      <ColumnLayout columns={2}>
+        <FormField label="主表键字段" description="选择主数据流用于匹配的字段">
+          <Select
+            selectedOption={null}
+            onChange={(e) => {
+              const field = e.detail.selectedOption?.value as string;
+              if (field && !config.mainKey?.includes(field)) {
+                updateConfig({ mainKey: [...(config.mainKey || []), field] });
+              }
+            }}
+            options={fieldOptions.filter((f) => !config.mainKey?.includes(f.value as string))}
+            placeholder="选择字段"
+            disabled={readOnly}
+          />
+          {config.mainKey && config.mainKey.length > 0 && (
+            <Box margin={{ top: 's' }}>
+              <TokenGroup
+                items={config.mainKey.map((f) => ({ label: f, value: f }))}
+                onDismiss={({ detail: { itemIndex } }) => {
+                  const newFields = [...config.mainKey!];
+                  newFields.splice(itemIndex, 1);
+                  updateConfig({ mainKey: newFields });
+                }}
+                readOnly={readOnly}
+              />
+            </Box>
+          )}
+        </FormField>
+
+        <FormField label="查找表键字段" description="选择查找表用于匹配的字段">
+          <Input
+            value={config.lookupKey.join(', ')}
+            onChange={(e) =>
+              updateConfig({ lookupKey: e.detail.value.split(',').map((s) => s.trim()).filter(Boolean) })
+            }
+            placeholder="例如: key1, key2"
+            disabled={readOnly}
+          />
+        </FormField>
+      </ColumnLayout>
+
+      <FormField label="返回字段" description="选择要从查找表返回的字段">
+        <Select
+          selectedOption={null}
+          onChange={(e) => {
+            const field = e.detail.selectedOption?.value as string;
+            if (field && !config.returnFields?.includes(field)) {
+              updateConfig({ returnFields: [...(config.returnFields || []), field] });
+            }
+          }}
+          options={fieldOptions.filter((f) => !config.returnFields?.includes(f.value as string))}
+          placeholder="选择字段"
+          disabled={readOnly}
+        />
+        {config.returnFields && config.returnFields.length > 0 && (
+          <Box margin={{ top: 's' }}>
+            <TokenGroup
+              items={config.returnFields.map((f) => ({ label: f, value: f }))}
+              onDismiss={({ detail: { itemIndex } }) => {
+                const newFields = [...config.returnFields!];
+                newFields.splice(itemIndex, 1);
+                updateConfig({ returnFields: newFields });
+              }}
+              readOnly={readOnly}
+            />
+          </Box>
+        )}
+      </FormField>
+
+      <FormField label="匹配类型" description="当有多条匹配记录时，如何处理">
+        <Select
+          selectedOption={
+            config.matchType === 'all'
+              ? { label: '返回所有匹配行（展开）', value: 'all' }
+              : { label: '仅返回第一条匹配行', value: 'first' }
+          }
+          onChange={(e) =>
+            updateConfig({ matchType: e.detail.selectedOption?.value as 'first' | 'all' })
+          }
+          options={[
+            { label: '仅返回第一条匹配行', value: 'first' },
+            { label: '返回所有匹配行（展开）', value: 'all' },
+          ]}
+          disabled={readOnly}
+        />
+      </FormField>
+    </SpaceBetween>
+  );
+};
+
+// ============================================================================
+// 子组件：表达式配置
+// ============================================================================
+
+interface ExpressionConfigFormProps {
+  config: ExpressionNodeConfig;
+  onChange: (config: ExpressionNodeConfig) => void;
+  availableFields?: string[];
+  readOnly?: boolean;
+}
+
+const ExpressionConfigForm: React.FC<ExpressionConfigFormProps> = ({
+  config,
+  onChange,
+  availableFields = [],
+  readOnly = false,
+}) => {
+  const updateConfig = useCallback(
+    (updates: Partial<ExpressionNodeConfig>) => {
+      onChange({ ...config, ...updates });
+    },
+    [config, onChange]
+  );
+
+  const fieldOptions: SelectProps.Option[] = availableFields.map((f) => ({
+    label: f,
+    value: f,
+  }));
+
+  // 添加表达式
+  const addExpression = useCallback(() => {
+    updateConfig({
+      expressions: [
+        ...(config.expressions || []),
+        { outputField: '', expression: '', dataType: 'string' },
+      ],
+    });
+  }, [config.expressions, updateConfig]);
+
+  // 更新表达式
+  const updateExpression = useCallback(
+    (index: number, updates: Partial<ExpressionNodeConfig['expressions'][0]>) => {
+      const expressions = [...(config.expressions || [])];
+      expressions[index] = { ...expressions[index], ...updates };
+      updateConfig({ expressions });
+    },
+    [config.expressions, updateConfig]
+  );
+
+  // 删除表达式
+  const removeExpression = useCallback(
+    (index: number) => {
+      const expressions = [...(config.expressions || [])];
+      expressions.splice(index, 1);
+      updateConfig({ expressions });
+    },
+    [config.expressions, updateConfig]
+  );
+
+  return (
+    <SpaceBetween size="m">
+      <FormField label="表达式" description="使用表达式计算新字段">
+        <SpaceBetween size="m">
+          {(config.expressions || []).map((expr, index) => (
+            <div
+              key={index}
+              style={{
+                padding: '12px',
+                borderRadius: '8px',
+                backgroundColor: '#f5f5f5',
+                border: '1px solid #e0e0e0',
+              }}
+            >
+              <ColumnLayout columns={3} variant="text-grid">
+                <FormField label="输出字段">
+                  <Input
+                    value={expr.outputField}
+                    onChange={(e) => updateExpression(index, { outputField: e.detail.value })}
+                    placeholder="new_field_name"
+                    disabled={readOnly}
+                  />
+                </FormField>
+
+                <FormField label="数据类型">
+                  <Select
+                    selectedOption={DATA_TYPE_OPTIONS.find((o) => o.value === expr.dataType) || null}
+                    onChange={(e) =>
+                      updateExpression(index, { dataType: e.detail.selectedOption?.value as string })
+                    }
+                    options={DATA_TYPE_OPTIONS}
+                    disabled={readOnly}
+                  />
+                </FormField>
+
+                <Box padding={{ top: 'l' }}>
+                  <Button
+                    iconName="remove"
+                    variant="icon"
+                    onClick={() => removeExpression(index)}
+                    disabled={readOnly}
+                    ariaLabel="删除"
+                  />
+                </Box>
+              </ColumnLayout>
+
+              <FormField label="表达式">
+                <Textarea
+                  value={expr.expression}
+                  onChange={(e) => updateExpression(index, { expression: e.detail.value })}
+                  placeholder="例如: field1 * field2 或 UPPER(field3)"
+                  rows={2}
+                  disabled={readOnly}
+                />
+              </FormField>
+            </div>
+          ))}
+
+          {!readOnly && (
+            <Button iconName="add-plus" onClick={addExpression}>
+              添加表达式
+            </Button>
+          )}
+
+          {(!config.expressions || config.expressions.length === 0) && (
+            <Box textAlign="center" color="text-body-secondary" padding="m">
+              暂无表达式，点击上方按钮添加
+            </Box>
+          )}
+        </SpaceBetween>
+      </FormField>
+
+      <Alert type="info">
+        支持常见表达式语法，如数学运算、字符串函数、日期函数等。可用字段: {availableFields.join(', ')}
+      </Alert>
+    </SpaceBetween>
+  );
+};
+
+// ============================================================================
+// 子组件：脚本配置
+// ============================================================================
+
+interface ScriptConfigFormProps {
+  config: ScriptNodeConfig;
+  onChange: (config: ScriptNodeConfig) => void;
+  availableFields?: string[];
+  readOnly?: boolean;
+}
+
+const ScriptConfigForm: React.FC<ScriptConfigFormProps> = ({
+  config,
+  onChange,
+  availableFields = [],
+  readOnly = false,
+}) => {
+  const updateConfig = useCallback(
+    (updates: Partial<ScriptNodeConfig>) => {
+      onChange({ ...config, ...updates });
+    },
+    [config, onChange]
+  );
+
+  const LANGUAGE_OPTIONS: SelectProps.Option[] = [
+    { label: 'SQL', value: 'sql' },
+    { label: 'Python', value: 'python' },
+    { label: 'JavaScript', value: 'javascript' },
+  ];
+
+  return (
+    <SpaceBetween size="m">
+      <FormField label="脚本语言" description="选择脚本编写语言">
+        <Select
+          selectedOption={
+            LANGUAGE_OPTIONS.find((o) => o.value === config.language) || { label: 'SQL', value: 'sql' }
+          }
+          onChange={(e) =>
+            updateConfig({ language: e.detail.selectedOption?.value as 'sql' | 'python' | 'javascript' })
+          }
+          options={LANGUAGE_OPTIONS}
+          disabled={readOnly}
+        />
+      </FormField>
+
+      <FormField
+        label="脚本代码"
+        description={
+          config.language === 'sql'
+            ? '输入 SQL 查询语句'
+            : config.language === 'python'
+              ? '输入 Python 脚本（变量 input_df 为输入 DataFrame）'
+              : '输入 JavaScript 脚本（变量 inputData 为输入数组）'
+        }
+      >
+        <Textarea
+          value={config.code || ''}
+          onChange={(e) => updateConfig({ code: e.detail.value })}
+          placeholder={
+            config.language === 'sql'
+              ? 'SELECT col1, col2 * 2 AS new_col FROM input'
+              : config.language === 'python'
+                ? '# 使用 Pandas 处理数据\noutput_df = input_df.groupby(...).agg(...)'
+                : '// 使用 JavaScript 处理数据\nreturn inputData.map(...)'
+          }
+          rows={12}
+          disabled={readOnly}
+        />
+      </FormField>
+
+      <Alert type="info">
+        可用输入字段: {availableFields.join(', ') || '（请连接上游节点）'}
+      </Alert>
+    </SpaceBetween>
+  );
+};
+
+// ============================================================================
+// 子组件：分支配置
+// ============================================================================
+
+interface SplitConfigFormProps {
+  config: SplitNodeConfig;
+  onChange: (config: SplitNodeConfig) => void;
+  availableFields?: string[];
+  readOnly?: boolean;
+}
+
+const SplitConfigForm: React.FC<SplitConfigFormProps> = ({
+  config,
+  onChange,
+  availableFields = [],
+  readOnly = false,
+}) => {
+  const updateConfig = useCallback(
+    (updates: Partial<SplitNodeConfig>) => {
+      onChange({ ...config, ...updates });
+    },
+    [config, onChange]
+  );
+
+  const fieldOptions: SelectProps.Option[] = availableFields.map((f) => ({
+    label: f,
+    value: f,
+  }));
+
+  return (
+    <SpaceBetween size="m">
+      <FormField label="分支类型" description="选择数据分流的方式">
+        <Select
+          selectedOption={
+            config.splitType === 'conditional'
+              ? { label: '条件分支（根据过滤条件）', value: 'conditional' }
+              : config.splitType === 'random'
+                ? { label: '随机分流（按权重分配）', value: 'random' }
+                : { label: '轮询分流（按顺序分配）', value: 'round_robin' }
+          }
+          onChange={(e) =>
+            updateConfig({
+              splitType: e.detail.selectedOption?.value as 'conditional' | 'random' | 'round_robin',
+            })
+          }
+          options={[
+            { label: '条件分支（根据过滤条件）', value: 'conditional' },
+            { label: '随机分流（按权重分配）', value: 'random' },
+            { label: '轮询分流（按顺序分配）', value: 'round_robin' },
+          ]}
+          disabled={readOnly}
+        />
+      </FormField>
+
+      {config.splitType === 'conditional' && (
+        <FormField label="分支条件" description="为每个输出端口定义过滤条件">
+          <Alert type="info">
+            数据将按照从上到下的顺序依次检查每个条件，满足第一个条件的数据进入对应端口。不满足任何条件的数据将被丢弃。
+          </Alert>
+          <Box margin={{ top: 's' }}>
+            {(config.conditions || []).map((condition, index) => (
+              <div
+                key={index}
+                style={{
+                  padding: '12px',
+                  marginBottom: '8px',
+                  borderRadius: '8px',
+                  backgroundColor: '#f5f5f5',
+                  border: '1px solid #e0e0e0',
+                }}
+              >
+                <Box fontWeight="bold" margin={{ bottom: 'xs' }}>
+                  输出端口: {condition.outputPort}
+                </Box>
+                <FormField label="过滤条件">
+                  <Textarea
+                    value={JSON.stringify(condition.condition, null, 2)}
+                    onChange={(e) => {
+                      try {
+                        const parsed = JSON.parse(e.detail.value);
+                        const newConditions = [...(config.conditions || [])];
+                        newConditions[index] = { ...newConditions[index], condition: parsed };
+                        updateConfig({ conditions: newConditions });
+                      } catch {
+                        // 忽略 JSON 解析错误
+                      }
+                    }}
+                    placeholder={`[{"field": "status", "operator": "eq", "value": "active"}]`}
+                    rows={3}
+                    disabled={readOnly}
+                  />
+                </FormField>
+              </div>
+            ))}
+            {(!config.conditions || config.conditions.length === 0) && (
+              <Box textAlign="center" color="text-body-secondary" padding="m">
+                暂无分支条件（默认：所有数据进入第一个输出端口）
+              </Box>
+            )}
+          </Box>
+        </FormField>
+      )}
+
+      {config.splitType === 'random' && (
+        <FormField label="分流权重" description="为每个输出端口设置权重（百分比）">
+          <Box margin={{ top: 's' }}>
+            {(config.randomWeights ? Object.entries(config.randomWeights) : []).map(([port, weight]) => (
+              <div
+                key={port}
+                style={{
+                  padding: '12px',
+                  marginBottom: '8px',
+                  borderRadius: '8px',
+                  backgroundColor: '#f5f5f5',
+                  border: '1px solid #e0e0e0',
+                }}
+              >
+                <SpaceBetween direction="horizontal" size="xs" alignItems="center">
+                  <Box fontWeight="bold">{port}</Box>
+                  <Input
+                    type="number"
+                    value={String(weight)}
+                    onChange={(e) => {
+                      const newWeights = { ...(config.randomWeights || {}) };
+                      newWeights[port] = parseFloat(e.detail.value) || 0;
+                      updateConfig({ randomWeights: newWeights });
+                    }}
+                    placeholder="例如: 50"
+                    disabled={readOnly}
+                  />
+                  <Box>%</Box>
+                </SpaceBetween>
+              </div>
+            ))}
+          </Box>
+        </FormField>
+      )}
+
+      {config.splitType === 'round_robin' && (
+        <Alert type="info">
+          轮询分流：数据将按照顺序依次分配到各个输出端口。确保每个端口的数据量相对均衡。
+        </Alert>
+      )}
+    </SpaceBetween>
+  );
+};
+
+// ============================================================================
 // 主组件：ETL 配置面板
 // ============================================================================
 
@@ -1507,6 +2502,18 @@ export const ETLConfigPanel: React.FC<ETLConfigPanelProps> = ({
         return validateAggregateConfig(localConfig as unknown as AggregateNodeConfig);
       case 'join':
         return validateJoinConfig(localConfig as unknown as JoinNodeConfig);
+      case 'union':
+        return validateUnionConfig(localConfig as unknown as UnionNodeConfig);
+      case 'sort':
+        return validateSortConfig(localConfig as unknown as SortNodeConfig);
+      case 'deduplicate':
+        return validateDeduplicateConfig(localConfig as unknown as DeduplicateNodeConfig);
+      case 'lookup':
+        return validateLookupConfig(localConfig as unknown as LookupNodeConfig);
+      case 'expression':
+        return validateExpressionConfig(localConfig as unknown as ExpressionNodeConfig);
+      case 'script':
+        return validateScriptConfig(localConfig as unknown as ScriptNodeConfig);
       case 'destination':
         return validateDestinationConfig(localConfig as unknown as DestinationNodeConfig);
       default:
@@ -1583,6 +2590,77 @@ export const ETLConfigPanel: React.FC<ETLConfigPanelProps> = ({
             onChange={(config) => handleConfigChange(config as unknown as Record<string, unknown>)}
             leftFields={availableFields}
             rightFields={availableFields}
+            readOnly={readOnly}
+          />
+        );
+
+      case 'union':
+        return (
+          <UnionConfigForm
+            config={localConfig as unknown as UnionNodeConfig}
+            onChange={(config) => handleConfigChange(config as unknown as Record<string, unknown>)}
+            availableFields={availableFields}
+            readOnly={readOnly}
+          />
+        );
+
+      case 'sort':
+        return (
+          <SortConfigForm
+            config={localConfig as unknown as SortNodeConfig}
+            onChange={(config) => handleConfigChange(config as unknown as Record<string, unknown>)}
+            availableFields={availableFields}
+            readOnly={readOnly}
+          />
+        );
+
+      case 'deduplicate':
+        return (
+          <DeduplicateConfigForm
+            config={localConfig as unknown as DeduplicateNodeConfig}
+            onChange={(config) => handleConfigChange(config as unknown as Record<string, unknown>)}
+            availableFields={availableFields}
+            readOnly={readOnly}
+          />
+        );
+
+      case 'lookup':
+        return (
+          <LookupConfigForm
+            config={localConfig as unknown as LookupNodeConfig}
+            onChange={(config) => handleConfigChange(config as unknown as Record<string, unknown>)}
+            dataSources={dataSources}
+            availableFields={availableFields}
+            readOnly={readOnly}
+          />
+        );
+
+      case 'expression':
+        return (
+          <ExpressionConfigForm
+            config={localConfig as unknown as ExpressionNodeConfig}
+            onChange={(config) => handleConfigChange(config as unknown as Record<string, unknown>)}
+            availableFields={availableFields}
+            readOnly={readOnly}
+          />
+        );
+
+      case 'script':
+        return (
+          <ScriptConfigForm
+            config={localConfig as unknown as ScriptNodeConfig}
+            onChange={(config) => handleConfigChange(config as unknown as Record<string, unknown>)}
+            availableFields={availableFields}
+            readOnly={readOnly}
+          />
+        );
+
+      case 'split':
+        return (
+          <SplitConfigForm
+            config={localConfig as unknown as SplitNodeConfig}
+            onChange={(config) => handleConfigChange(config as unknown as Record<string, unknown>)}
+            availableFields={availableFields}
             readOnly={readOnly}
           />
         );

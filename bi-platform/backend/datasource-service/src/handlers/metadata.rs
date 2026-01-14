@@ -7,11 +7,43 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-/// Schema 响应
+/// Schema 响应（用于 schemas 列表）
 #[derive(Debug, Serialize)]
 pub struct SchemaResponse {
     pub name: String,
     pub table_count: u32,
+}
+
+/// 完整数据源 Schema 响应（包含表和列）
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataSourceSchemaResponse {
+    pub tables: Vec<TableSchemaResponse>,
+}
+
+/// 表 Schema 响应（包含列）
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TableSchemaResponse {
+    pub name: String,
+    pub schema: Option<String>,
+    #[serde(rename = "type")]
+    pub table_type: String,
+    pub columns: Vec<ColumnSchemaResponse>,
+    pub row_count: Option<u64>,
+}
+
+/// 列 Schema 响应
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ColumnSchemaResponse {
+    pub name: String,
+    pub data_type: String,
+    pub nullable: bool,
+    pub is_primary_key: bool,
+    pub is_foreign_key: bool,
+    pub default_value: Option<String>,
+    pub comment: Option<String>,
 }
 
 /// 表响应
@@ -200,4 +232,194 @@ pub async fn preview_data(
         ],
         total_rows: 15000,
     }))
+}
+
+/// 获取完整的数据源 Schema（包含表和列信息）
+/// 返回前端 DataSourceSchema 格式，用于数据集创建
+pub async fn get_schema(
+    Path(id): Path<String>,
+) -> Result<Json<DataSourceSchemaResponse>, (StatusCode, String)> {
+    // TODO: 从元数据存储获取完整 schema，或直接查询数据源
+    // 这里返回 mock 数据，实际实现需要根据数据源类型调用对应的 connector
+
+    let tables = vec![
+        TableSchemaResponse {
+            name: "users".to_string(),
+            schema: Some("public".to_string()),
+            table_type: "table".to_string(),
+            row_count: Some(15000),
+            columns: vec![
+                ColumnSchemaResponse {
+                    name: "id".to_string(),
+                    data_type: "uuid".to_string(),
+                    nullable: false,
+                    is_primary_key: true,
+                    is_foreign_key: false,
+                    default_value: Some("uuid_generate_v4()".to_string()),
+                    comment: Some("Primary key".to_string()),
+                },
+                ColumnSchemaResponse {
+                    name: "name".to_string(),
+                    data_type: "varchar(255)".to_string(),
+                    nullable: false,
+                    is_primary_key: false,
+                    is_foreign_key: false,
+                    default_value: None,
+                    comment: None,
+                },
+                ColumnSchemaResponse {
+                    name: "email".to_string(),
+                    data_type: "varchar(255)".to_string(),
+                    nullable: false,
+                    is_primary_key: false,
+                    is_foreign_key: false,
+                    default_value: None,
+                    comment: Some("Unique email address".to_string()),
+                },
+                ColumnSchemaResponse {
+                    name: "created_at".to_string(),
+                    data_type: "timestamp with time zone".to_string(),
+                    nullable: false,
+                    is_primary_key: false,
+                    is_foreign_key: false,
+                    default_value: Some("CURRENT_TIMESTAMP".to_string()),
+                    comment: None,
+                },
+            ],
+        },
+        TableSchemaResponse {
+            name: "orders".to_string(),
+            schema: Some("public".to_string()),
+            table_type: "table".to_string(),
+            row_count: Some(250000),
+            columns: vec![
+                ColumnSchemaResponse {
+                    name: "id".to_string(),
+                    data_type: "uuid".to_string(),
+                    nullable: false,
+                    is_primary_key: true,
+                    is_foreign_key: false,
+                    default_value: Some("uuid_generate_v4()".to_string()),
+                    comment: Some("Order ID".to_string()),
+                },
+                ColumnSchemaResponse {
+                    name: "user_id".to_string(),
+                    data_type: "uuid".to_string(),
+                    nullable: false,
+                    is_primary_key: false,
+                    is_foreign_key: true,
+                    default_value: None,
+                    comment: Some("Foreign key to users".to_string()),
+                },
+                ColumnSchemaResponse {
+                    name: "total_amount".to_string(),
+                    data_type: "decimal(10,2)".to_string(),
+                    nullable: false,
+                    is_primary_key: false,
+                    is_foreign_key: false,
+                    default_value: None,
+                    comment: Some("Order total".to_string()),
+                },
+                ColumnSchemaResponse {
+                    name: "status".to_string(),
+                    data_type: "varchar(50)".to_string(),
+                    nullable: false,
+                    is_primary_key: false,
+                    is_foreign_key: false,
+                    default_value: Some("'pending'".to_string()),
+                    comment: Some("Order status".to_string()),
+                },
+                ColumnSchemaResponse {
+                    name: "created_at".to_string(),
+                    data_type: "timestamp with time zone".to_string(),
+                    nullable: false,
+                    is_primary_key: false,
+                    is_foreign_key: false,
+                    default_value: Some("CURRENT_TIMESTAMP".to_string()),
+                    comment: None,
+                },
+            ],
+        },
+        TableSchemaResponse {
+            name: "products".to_string(),
+            schema: Some("public".to_string()),
+            table_type: "table".to_string(),
+            row_count: Some(5000),
+            columns: vec![
+                ColumnSchemaResponse {
+                    name: "id".to_string(),
+                    data_type: "uuid".to_string(),
+                    nullable: false,
+                    is_primary_key: true,
+                    is_foreign_key: false,
+                    default_value: Some("uuid_generate_v4()".to_string()),
+                    comment: Some("Product ID".to_string()),
+                },
+                ColumnSchemaResponse {
+                    name: "name".to_string(),
+                    data_type: "varchar(255)".to_string(),
+                    nullable: false,
+                    is_primary_key: false,
+                    is_foreign_key: false,
+                    default_value: None,
+                    comment: Some("Product name".to_string()),
+                },
+                ColumnSchemaResponse {
+                    name: "price".to_string(),
+                    data_type: "decimal(10,2)".to_string(),
+                    nullable: false,
+                    is_primary_key: false,
+                    is_foreign_key: false,
+                    default_value: None,
+                    comment: Some("Product price".to_string()),
+                },
+                ColumnSchemaResponse {
+                    name: "category".to_string(),
+                    data_type: "varchar(100)".to_string(),
+                    nullable: true,
+                    is_primary_key: false,
+                    is_foreign_key: false,
+                    default_value: None,
+                    comment: Some("Product category".to_string()),
+                },
+            ],
+        },
+        TableSchemaResponse {
+            name: "sales_summary".to_string(),
+            schema: Some("public".to_string()),
+            table_type: "view".to_string(),
+            row_count: None,
+            columns: vec![
+                ColumnSchemaResponse {
+                    name: "date".to_string(),
+                    data_type: "date".to_string(),
+                    nullable: false,
+                    is_primary_key: false,
+                    is_foreign_key: false,
+                    default_value: None,
+                    comment: Some("Date".to_string()),
+                },
+                ColumnSchemaResponse {
+                    name: "total_sales".to_string(),
+                    data_type: "decimal(12,2)".to_string(),
+                    nullable: true,
+                    is_primary_key: false,
+                    is_foreign_key: false,
+                    default_value: None,
+                    comment: Some("Daily total sales".to_string()),
+                },
+                ColumnSchemaResponse {
+                    name: "order_count".to_string(),
+                    data_type: "bigint".to_string(),
+                    nullable: true,
+                    is_primary_key: false,
+                    is_foreign_key: false,
+                    default_value: None,
+                    comment: Some("Number of orders".to_string()),
+                },
+            ],
+        },
+    ];
+
+    Ok(Json(DataSourceSchemaResponse { tables }))
 }

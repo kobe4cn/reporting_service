@@ -154,5 +154,8 @@ export type ExportFormat = 'pdf' | 'excel' | 'csv' | 'png' | 'pptx' | 'html';
 // 状态基类
 export type Status = 'draft' | 'published' | 'archived';
 
+// 数据集状态（扩展）
+export type DatasetBuildStatus = 'draft' | 'published' | 'archived' | 'building' | 'ready' | 'error';
+
 // 连接状态
 export type ConnectionStatus = 'connected' | 'disconnected' | 'error' | 'syncing';

@@ -1,0 +1,351 @@
+# InsightFlow BI Platform - Production Docker Compose
+# Usage: docker-compose -f docker-compose.prod.yml up -d
+
+version: '3.8'
+
+services:
+  # ============================================
+  # Infrastructure Services
+  # ============================================
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: insightflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-insightflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-insightflow}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-insightflow}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - insightflow-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: insightflow-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - insightflow-network
+
+  nats:
+    image: nats:2.10-alpine
+    container_name: insightflow-nats
+    restart: unless-stopped
+    command:
+      - "--jetstream"
+      - "--store_dir=/data"
+      - "--http_port=8222"
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - insightflow-network
+
+  # ============================================
+  # Application Services
+  # ============================================
+
+  api-gateway:
+    image: insightflow/api-gateway:${VERSION:-latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+      args:
+        BUILD_SERVICE: api-gateway
+    container_name: insightflow-api-gateway
+    restart: unless-stopped
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+      DATABASE_URL: postgres://${POSTGRES_USER:-insightflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-insightflow}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      NATS_URL: nats://nats:4222
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-3600}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - insightflow-network
+
+  dashboard-service:
+    image: insightflow/dashboard-service:${VERSION:-latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+      args:
+        BUILD_SERVICE: visualization-service
+    container_name: insightflow-dashboard
+    restart: unless-stopped
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+      DATABASE_URL: postgres://${POSTGRES_USER:-insightflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-insightflow}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      NATS_URL: nats://nats:4222
+      PORT: 8001
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - insightflow-network
+
+  datasource-service:
+    image: insightflow/datasource-service:${VERSION:-latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+      args:
+        BUILD_SERVICE: metadata-service
+    container_name: insightflow-datasource
+    restart: unless-stopped
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+      DATABASE_URL: postgres://${POSTGRES_USER:-insightflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-insightflow}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      PORT: 8002
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - insightflow-network
+
+  query-service:
+    image: insightflow/query-service:${VERSION:-latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+      args:
+        BUILD_SERVICE: query-service
+    container_name: insightflow-query
+    restart: unless-stopped
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+      DATABASE_URL: postgres://${POSTGRES_USER:-insightflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-insightflow}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      PORT: 8003
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - insightflow-network
+
+  nlq-service:
+    image: insightflow/nlq-service:${VERSION:-latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+      args:
+        BUILD_SERVICE: analytics-service
+    container_name: insightflow-nlq
+    restart: unless-stopped
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+      DATABASE_URL: postgres://${POSTGRES_USER:-insightflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-insightflow}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PORT: 8004
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - insightflow-network
+
+  collaboration-service:
+    image: insightflow/collaboration-service:${VERSION:-latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+      args:
+        BUILD_SERVICE: collaboration-service
+    container_name: insightflow-collaboration
+    restart: unless-stopped
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+      DATABASE_URL: postgres://${POSTGRES_USER:-insightflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-insightflow}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      NATS_URL: nats://nats:4222
+      PORT: 8005
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8005/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - insightflow-network
+
+  auth-service:
+    image: insightflow/auth-service:${VERSION:-latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+      args:
+        BUILD_SERVICE: auth-service
+    container_name: insightflow-auth
+    restart: unless-stopped
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+      DATABASE_URL: postgres://${POSTGRES_USER:-insightflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-insightflow}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      JWT_SECRET: ${JWT_SECRET}
+      PORT: 8006
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8006/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - insightflow-network
+
+  # ============================================
+  # Frontend
+  # ============================================
+
+  frontend:
+    image: insightflow/frontend:${VERSION:-latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    container_name: insightflow-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - api-gateway
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - insightflow-network
+
+  # ============================================
+  # Monitoring (Optional)
+  # ============================================
+
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    container_name: insightflow-prometheus
+    restart: unless-stopped
+    profiles:
+      - monitoring
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - insightflow-network
+
+  grafana:
+    image: grafana/grafana:10.2.2
+    container_name: insightflow-grafana
+    restart: unless-stopped
+    profiles:
+      - monitoring
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./config/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./config/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - insightflow-network
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.53
+    container_name: insightflow-jaeger
+    restart: unless-stopped
+    profiles:
+      - monitoring
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+      - "4318:4318"
+    networks:
+      - insightflow-network
+
+volumes:
+  postgres_data:
+  redis_data:
+  nats_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  insightflow-network:
+    driver: bridge

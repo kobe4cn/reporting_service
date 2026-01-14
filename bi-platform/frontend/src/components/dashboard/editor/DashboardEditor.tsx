@@ -21,6 +21,15 @@ import {
   Toggle,
   Box,
   ButtonDropdown,
+  Icon,
+  Badge,
+  Popover,
+  SideNavigation,
+  Modal,
+  FormField,
+  Input,
+  Select,
+  Alert,
 } from '@cloudscape-design/components';
 import type { Dashboard, WidgetLayout, Size, WidgetType, Position } from '@/types';
 import { createDefaultWidget } from '@/types/widget';
@@ -31,6 +40,17 @@ import { WidgetPalette } from '../palette';
 import { Widget, WidgetConfigPanel } from '../widget';
 import { DashboardFilters } from '../filter';
 import { getDefaultSize } from '../palette/widgetDefinitions';
+import {
+  ShareDialog,
+  CommentThread,
+  NotificationBadge,
+  ActivityFeed,
+  useCollaborationOptional,
+} from '@/components/collaboration';
+import { collaborationService } from '@/services/collaboration.service';
+import type { Comment, CommentThread as CommentThreadType, ShareSettings } from '@/services/collaboration.service';
+import { reportService } from '@/services/report.service';
+import type { ExportFormat } from '@/types';
 
 export interface DashboardEditorProps {
   dashboard: Dashboard;
@@ -83,6 +103,19 @@ export const DashboardEditor: React.FC<DashboardEditorProps> = ({
   const [configWidgetId, setConfigWidgetId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+
+  // 协作功能状态
+  const [showShareDialog, setShowShareDialog] = useState(false);
+  const [showCommentPanel, setShowCommentPanel] = useState(false);
+  const [showActivityPanel, setShowActivityPanel] = useState(false);
+  const collaboration = useCollaborationOptional();
+
+  // 导出报表状态
+  const [showExportDialog, setShowExportDialog] = useState(false);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('pdf');
+  const [exportReportName, setExportReportName] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   // dnd-kit 传感器
   const sensors = useSensors(
@@ -204,6 +237,55 @@ export const DashboardEditor: React.FC<DashboardEditorProps> = ({
     };
     onSave?.(updatedDashboard);
   }, [dashboard, widgets, onSave]);
+
+  // 处理导出报表
+  const handleExport = useCallback(async () => {
+    if (!dashboard.id) {
+      setExportError('请先保存仪表板');
+      return;
+    }
+
+    setExporting(true);
+    setExportError(null);
+
+    try {
+      // 创建报表（如果提供了报表名称）
+      if (exportReportName.trim()) {
+        await reportService.create({
+          name: exportReportName,
+          description: `基于仪表板 "${dashboard.name}" 创建的报表`,
+          reportType: 'dashboard_snapshot',
+          dashboardId: dashboard.id,
+          config: {
+            format: exportFormat,
+            includedWidgets: widgets.map(w => w.id),
+          },
+        });
+        setShowExportDialog(false);
+        setExportReportName('');
+      } else {
+        // 直接导出（不创建报表记录）
+        const blob = await reportService.exportDashboard(dashboard.id, exportFormat, {
+          includedWidgets: widgets.map(w => w.id),
+        });
+        // 触发浏览器下载
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${dashboard.name}.${exportFormat}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        setShowExportDialog(false);
+      }
+    } catch (err: any) {
+      console.error('导出失败:', err);
+      setExportError(err.message || '导出失败');
+    } finally {
+      setExporting(false);
+    }
+  }, [dashboard, exportFormat, exportReportName, widgets]);
 
   // 渲染 Widget 内容
   const renderWidget = useCallback(
@@ -335,8 +417,72 @@ export const DashboardEditor: React.FC<DashboardEditorProps> = ({
                 {Math.round(zoom * 100)}%
               </ButtonDropdown>
 
+              {/* 分隔符 */}
+              <div
+                style={{
+                  width: 1,
+                  height: 24,
+                  backgroundColor: resolvedTheme === 'dark' ? '#354150' : '#e9ebed',
+                }}
+              />
+
+              {/* 评论按钮 */}
+              <Button
+                variant="icon"
+                iconName="contact"
+                onClick={() => setShowCommentPanel(!showCommentPanel)}
+                ariaLabel="评论"
+              />
+
+              {/* 活动日志按钮 */}
+              <Button
+                variant="icon"
+                iconName="status-info"
+                onClick={() => setShowActivityPanel(!showActivityPanel)}
+                ariaLabel="活动日志"
+              />
+
+              {/* 通知图标 */}
+              <NotificationBadge
+                count={collaboration?.unreadCount ?? 0}
+                onClick={() => {
+                  // 可以打开通知中心或导航到通知页面
+                }}
+              />
+
+              {/* 分享按钮 */}
+              <Button
+                iconName="share"
+                onClick={() => setShowShareDialog(true)}
+              >
+                分享
+              </Button>
+
               {/* 预览 */}
               <Button onClick={onPreview}>预览</Button>
+
+              {/* 导出报表 */}
+              <ButtonDropdown
+                items={[
+                  { id: 'export-pdf', text: '导出 PDF' },
+                  { id: 'export-excel', text: '导出 Excel' },
+                  { id: 'export-html', text: '导出 HTML' },
+                  { id: 'divider', text: '-' },
+                  { id: 'create-report', text: '创建报表...' },
+                ]}
+                onItemClick={(e) => {
+                  if (e.detail.id === 'create-report') {
+                    setExportReportName(`${dashboard.name} - 报表`);
+                    setShowExportDialog(true);
+                  } else {
+                    const format = e.detail.id.replace('export-', '') as ExportFormat;
+                    setExportFormat(format);
+                    handleExport();
+                  }
+                }}
+              >
+                导出
+              </ButtonDropdown>
 
               {/* 保存 */}
               <Button variant="primary" onClick={handleSave}>
@@ -416,6 +562,191 @@ export const DashboardEditor: React.FC<DashboardEditorProps> = ({
           </div>
         )}
       </DragOverlay>
+
+      {/* 分享对话框 */}
+      {showShareDialog && dashboard.id && (
+        <ShareDialog
+          visible={showShareDialog}
+          onDismiss={() => setShowShareDialog(false)}
+          resourceType="dashboard"
+          resourceId={dashboard.id}
+          resourceName={dashboard.name}
+          onLoadShareSettings={async () => {
+            return await collaborationService.getShareSettings('dashboard', dashboard.id);
+          }}
+          onSearchTargets={async (query) => {
+            return await collaborationService.searchShareableTargets(query);
+          }}
+          onCreateShare={async (data) => {
+            return await collaborationService.createShare(data);
+          }}
+          onUpdateShare={async (shareId, permission) => {
+            return await collaborationService.updateShare(shareId, permission);
+          }}
+          onDeleteShare={async (shareId) => {
+            await collaborationService.deleteShare(shareId);
+          }}
+          onCreateShareLink={async (data) => {
+            return await collaborationService.createShareLink(data);
+          }}
+          onUpdateShareLink={async (linkId, data) => {
+            return await collaborationService.updateShareLink(linkId, data);
+          }}
+          onDisableShareLink={async (linkId) => {
+            await collaborationService.disableShareLink(linkId);
+          }}
+        />
+      )}
+
+      {/* 评论侧边面板 */}
+      {showCommentPanel && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            right: 0,
+            width: 360,
+            height: '100vh',
+            backgroundColor: resolvedTheme === 'dark' ? '#0f1b2a' : '#ffffff',
+            borderLeft: `1px solid ${resolvedTheme === 'dark' ? '#354150' : '#e9ebed'}`,
+            zIndex: 1000,
+            display: 'flex',
+            flexDirection: 'column',
+            boxShadow: '-4px 0 8px rgba(0, 0, 0, 0.1)',
+          }}
+        >
+          <div
+            style={{
+              padding: '12px 16px',
+              borderBottom: `1px solid ${resolvedTheme === 'dark' ? '#354150' : '#e9ebed'}`,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <Box fontSize="heading-s" fontWeight="bold">
+              评论
+            </Box>
+            <Button
+              variant="icon"
+              iconName="close"
+              onClick={() => setShowCommentPanel(false)}
+              ariaLabel="关闭评论面板"
+            />
+          </div>
+          <div style={{ flex: 1, overflow: 'auto', padding: 16 }}>
+            <Box color="text-body-secondary" textAlign="center" padding="l">
+              暂无评论
+            </Box>
+          </div>
+        </div>
+      )}
+
+      {/* 活动日志侧边面板 */}
+      {showActivityPanel && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            right: showCommentPanel ? 360 : 0,
+            width: 360,
+            height: '100vh',
+            backgroundColor: resolvedTheme === 'dark' ? '#0f1b2a' : '#ffffff',
+            borderLeft: `1px solid ${resolvedTheme === 'dark' ? '#354150' : '#e9ebed'}`,
+            zIndex: 1000,
+            display: 'flex',
+            flexDirection: 'column',
+            boxShadow: '-4px 0 8px rgba(0, 0, 0, 0.1)',
+          }}
+        >
+          <div
+            style={{
+              padding: '12px 16px',
+              borderBottom: `1px solid ${resolvedTheme === 'dark' ? '#354150' : '#e9ebed'}`,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <Box fontSize="heading-s" fontWeight="bold">
+              活动日志
+            </Box>
+            <Button
+              variant="icon"
+              iconName="close"
+              onClick={() => setShowActivityPanel(false)}
+              ariaLabel="关闭活动日志面板"
+            />
+          </div>
+          <div style={{ flex: 1, overflow: 'auto', padding: 16 }}>
+            <Box color="text-body-secondary" textAlign="center" padding="l">
+              暂无活动记录
+            </Box>
+          </div>
+        </div>
+      )}
+
+      {/* 导出报表对话框 */}
+      <Modal
+        visible={showExportDialog}
+        onDismiss={() => setShowExportDialog(false)}
+        header="创建报表"
+        size="medium"
+        footer={
+          <SpaceBetween direction="horizontal" size="xs">
+            <Button onClick={() => setShowExportDialog(false)}>取消</Button>
+            <Button
+              variant="primary"
+              onClick={handleExport}
+              loading={exporting}
+            >
+              创建
+            </Button>
+          </SpaceBetween>
+        }
+      >
+        <SpaceBetween size="l">
+          {exportError && (
+            <Alert type="error" dismissible onDismiss={() => setExportError(null)}>
+              {exportError}
+            </Alert>
+          )}
+
+          <FormField
+            label="报表名称"
+            description="为报表指定一个名称，方便后续查找和管理"
+          >
+            <Input
+              value={exportReportName}
+              onChange={(e) => setExportReportName(e.detail.value)}
+              placeholder="例如：每月销售报表"
+            />
+          </FormField>
+
+          <FormField
+            label="导出格式"
+            description="选择报表的输出格式"
+          >
+            <Select
+              selectedOption={{
+                label: exportFormat === 'pdf' ? 'PDF' : exportFormat === 'excel' ? 'Excel' : 'HTML',
+                value: exportFormat,
+              }}
+              onChange={(e) => setExportFormat(e.detail.selectedOption?.value as ExportFormat || 'pdf')}
+              options={[
+                { label: 'PDF', value: 'pdf', description: '适合打印和分享' },
+                { label: 'Excel', value: 'excel', description: '适合数据分析' },
+                { label: 'HTML', value: 'html', description: '适合网页展示' },
+              ]}
+            />
+          </FormField>
+
+          <Box color="text-body-secondary" fontSize="body-s">
+            报表将基于当前仪表板 "{dashboard.name}" 的快照创建，
+            创建后可在报表列表中查看和管理。
+          </Box>
+        </SpaceBetween>
+      </Modal>
     </DndContext>
   );
 };

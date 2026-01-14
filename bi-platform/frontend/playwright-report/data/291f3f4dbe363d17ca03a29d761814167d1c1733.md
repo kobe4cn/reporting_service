@@ -1,0 +1,148 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e5]:
+      - generic [ref=e6]:
+        - link "InsightFlow Logo InsightFlow" [ref=e8] [cursor=pointer]:
+          - /url: /
+          - img "InsightFlow Logo" [ref=e9]
+          - generic [ref=e10]: InsightFlow
+        - generic [ref=e11]:
+          - button "Notifications" [ref=e14]:
+            - generic [ref=e15]:
+              - img
+          - button "Settings" [ref=e21] [cursor=pointer]:
+            - generic [ref=e22]:
+              - img
+          - button "系统管理员" [ref=e28] [cursor=pointer]:
+            - generic [ref=e29]:
+              - img
+            - generic [ref=e30]: 系统管理员
+            - generic [ref=e31]:
+              - img
+    - main [ref=e33]:
+      - navigation [ref=e36]:
+        - generic [ref=e37]:
+          - button [ref=e39] [cursor=pointer]:
+            - generic [ref=e40]:
+              - img
+          - generic [ref=e41]:
+            - heading "InsightFlow" [level=2] [ref=e42]:
+              - link "InsightFlow" [ref=e43] [cursor=pointer]:
+                - /url: /
+                - generic [ref=e44]: InsightFlow
+            - list [ref=e46]:
+              - listitem [ref=e47]:
+                - generic [ref=e48]:
+                  - button "Home" [expanded] [ref=e52] [cursor=pointer]:
+                    - generic [ref=e54]:
+                      - img
+                    - generic [ref=e55]: Home
+                  - group "Home" [ref=e56]:
+                    - list [ref=e57]:
+                      - listitem [ref=e58]:
+                        - link "Home" [ref=e59] [cursor=pointer]:
+                          - /url: /
+                      - listitem [ref=e60]:
+                        - link "Dashboards" [ref=e61] [cursor=pointer]:
+                          - /url: /dashboards
+                      - listitem [ref=e62]:
+                        - link "Reports" [ref=e63] [cursor=pointer]:
+                          - /url: /reports
+                      - listitem [ref=e64]:
+                        - link "Natural Language Query" [ref=e65] [cursor=pointer]:
+                          - /url: /nlq
+              - listitem [ref=e66]:
+                - generic [ref=e67]:
+                  - button "Data Sources" [expanded] [ref=e71] [cursor=pointer]:
+                    - generic [ref=e73]:
+                      - img
+                    - generic [ref=e74]: Data Sources
+                  - group "Data Sources" [ref=e75]:
+                    - list [ref=e76]:
+                      - listitem [ref=e77]:
+                        - link "Data Sources" [ref=e78] [cursor=pointer]:
+                          - /url: /datasources
+                      - listitem [ref=e79]:
+                        - link "Datasets" [ref=e80] [cursor=pointer]:
+                          - /url: /datasets
+                      - listitem [ref=e81]:
+                        - link "ETL Designer" [ref=e82] [cursor=pointer]:
+                          - /url: /etl
+              - listitem [ref=e83]:
+                - generic [ref=e84]:
+                  - button "Settings" [expanded] [ref=e88] [cursor=pointer]:
+                    - generic [ref=e90]:
+                      - img
+                    - generic [ref=e91]: Settings
+                  - group "Settings" [ref=e92]:
+                    - list [ref=e93]:
+                      - listitem [ref=e94]:
+                        - link "Settings" [ref=e95] [cursor=pointer]:
+                          - /url: /settings
+      - generic [ref=e97]:
+        - generic [ref=e100]:
+          - generic [ref=e101]:
+            - heading "AI 数据分析助手" [level=1] [ref=e103]
+            - generic [ref=e105]:
+              - generic [ref=e108]:
+                - button "选择数据集" [expanded] [ref=e110]:
+                  - generic [ref=e111]: 选择数据集
+                  - generic [ref=e113]:
+                    - img
+                - dialog "选择数据集" [ref=e114]:
+                  - generic [ref=e116]:
+                    - generic [ref=e117]:
+                      - generic:
+                        - generic:
+                          - img
+                      - combobox [expanded] [active] [ref=e118]:
+                        - listbox "选择数据集"
+                    - generic [ref=e121]: 暂无数据集
+              - button "新建对话" [disabled] [ref=e123]:
+                - generic [ref=e124]:
+                  - img
+                - text: 新建对话
+          - paragraph [ref=e125]: 使用自然语言与数据对话，获取智能洞察和可视化建议
+        - generic [ref=e127]:
+          - generic [ref=e131]:
+            - group [ref=e133]:
+              - generic [ref=e135]:
+                - img
+              - generic [ref=e137]: "加载数据集失败: Request failed with status code 500"
+            - button [ref=e139] [cursor=pointer]:
+              - generic [ref=e140]:
+                - img
+          - generic [ref=e142]:
+            - tablist [ref=e145]:
+              - tab "AI Copilot" [selected] [ref=e147] [cursor=pointer]:
+                - generic [ref=e149]: AI Copilot
+              - tab "历史会话" [ref=e151] [cursor=pointer]:
+                - generic [ref=e153]: 历史会话
+              - tab "全部洞察" [ref=e155] [cursor=pointer]:
+                - generic [ref=e157]: 全部洞察
+            - tabpanel "AI Copilot" [ref=e159]:
+              - generic:
+                - generic [ref=e166]:
+                  - generic [ref=e167]:
+                    - img
+                  - generic [ref=e168]: 请先选择一个数据集以开始对话
+                - generic [ref=e170]:
+                  - generic [ref=e173]:
+                    - heading "快速开始" [level=3] [ref=e178]
+                    - generic [ref=e181]:
+                      - paragraph [ref=e184]: 试试这些问题：
+                      - button "上个月的总销售额是多少？" [ref=e186] [cursor=pointer]
+                      - button "销售额最高的前10个产品" [ref=e188] [cursor=pointer]
+                      - button "按地区显示销售趋势" [ref=e190] [cursor=pointer]
+                  - generic [ref=e193]:
+                    - generic [ref=e196]:
+                      - heading "智能洞察" [level=3] [ref=e198]
+                      - button [ref=e200] [cursor=pointer]:
+                        - generic [ref=e201]:
+                          - img
+                    - generic [ref=e204]: 选择数据集后将自动生成洞察
+  - generic [ref=e205]: 暂无数据集
+```

@@ -3,6 +3,9 @@
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
+-- 创建 reporting schema
+CREATE SCHEMA IF NOT EXISTS reporting;
+
 -- 报告表
 CREATE TABLE IF NOT EXISTS reporting.reports (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

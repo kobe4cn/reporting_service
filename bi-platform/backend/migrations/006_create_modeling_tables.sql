@@ -3,11 +3,14 @@
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
+-- 创建 modeling schema
+CREATE SCHEMA IF NOT EXISTS modeling;
+
 -- 数据集表
 CREATE TABLE IF NOT EXISTS modeling.datasets (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES system.tenants(id) ON DELETE CASCADE,
-    datasource_id UUID REFERENCES datasource.datasources(id) ON DELETE SET NULL,
+    datasource_id VARCHAR(255) REFERENCES datasources(id) ON DELETE SET NULL,
     name VARCHAR(255) NOT NULL,
     slug VARCHAR(255) NOT NULL,
     description TEXT,

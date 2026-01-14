@@ -2,14 +2,119 @@
 //!
 //! 提供数据转换流程的管理和执行功能
 
-use crate::entities::etl::{Model, NodeModel, EdgeModel, ExecutionModel};
-use crate::models::*;
+use crate::entities::etl::{
+    pipeline, node, edge, execution,
+    Pipeline, PipelineActiveModel,
+    Node, NodeActiveModel,
+    Edge, EdgeActiveModel,
+    Execution, ExecutionActiveModel,
+};
 use async_trait::async_trait;
-use chrono::Utc;
-use sea_orm::{entity::*, query::*, ActiveModelTrait, DatabaseConnection, DbErr, Set};
+use chrono::{DateTime, Utc};
+use sea_orm::{entity::*, query::*, ActiveModelTrait, DatabaseConnection, DbErr, EntityTrait, Set};
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use thiserror::Error;
 use uuid::Uuid;
+
+// Entity 类型别名
+type PipelineEntity = pipeline::Entity;
+type NodeEntity = node::Entity;
+type EdgeEntity = edge::Entity;
+type ExecutionEntity = execution::Entity;
+
+// ============================================================================
+// 请求/响应类型
+// ============================================================================
+
+/// 创建流程请求
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreatePipelineRequest {
+    pub name: String,
+    pub description: Option<String>,
+    pub config: Option<serde_json::Value>,
+    pub target_dataset_id: Option<String>,
+    pub created_by: String,
+}
+
+/// 更新流程请求
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdatePipelineRequest {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub status: Option<String>,
+    pub config: Option<serde_json::Value>,
+    pub target_dataset_id: Option<String>,
+    pub execution_strategy: Option<String>,
+    pub schedule: Option<String>,
+    pub updated_by: Option<String>,
+}
+
+/// 创建节点请求
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateNodeRequest {
+    pub node_type: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub position: serde_json::Value,
+    pub config: serde_json::Value,
+    pub data_source_id: Option<String>,
+    pub sql_query: Option<String>,
+    pub transform_type: Option<String>,
+    pub aggregation: Option<String>,
+    pub order_by: Option<serde_json::Value>,
+    pub group_by: Option<serde_json::Value>,
+    pub filter_condition: Option<String>,
+    pub enabled: Option<bool>,
+}
+
+/// 更新节点请求
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateNodeRequest {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub position: Option<serde_json::Value>,
+    pub config: Option<serde_json::Value>,
+    pub sql_query: Option<String>,
+    pub filter_condition: Option<String>,
+    pub enabled: Option<bool>,
+}
+
+/// 创建连线请求
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateEdgeRequest {
+    pub source_node_id: String,
+    pub source_port: Option<String>,
+    pub target_node_id: String,
+    pub target_port: Option<String>,
+    pub config: Option<serde_json::Value>,
+}
+
+/// 执行触发类型
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub enum ExecutionTriggerType {
+    Manual,
+    Scheduled,
+    Api,
+}
+
+impl std::fmt::Display for ExecutionTriggerType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ExecutionTriggerType::Manual => write!(f, "manual"),
+            ExecutionTriggerType::Scheduled => write!(f, "scheduled"),
+            ExecutionTriggerType::Api => write!(f, "api"),
+        }
+    }
+}
+
+/// 验证结果
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ValidationResult {
+    pub is_valid: bool,
+    pub errors: Vec<String>,
+    pub warnings: Vec<String>,
+}
 
 /// ETL 服务错误
 #[derive(Debug, Error)]
@@ -137,30 +242,30 @@ impl ETLService for ETLServiceImpl {
             last_execution_error: Set(None),
             created_by: Set(req.created_by.to_string()),
             updated_by: Set(None),
-            created_at: Set(now.into()),
-            updated_at: Set(now.into()),
+            created_at: Set(now),
+            updated_at: Set(now),
         }
         .insert(&self.db)
         .await?;
 
         Ok(Pipeline {
-            id: pipeline.id.clone(),
-            tenant_id: pipeline.tenant_id.clone(),
-            workspace_id: pipeline.workspace_id.clone(),
-            name: pipeline.name.clone(),
-            description: pipeline.description.clone(),
-            status: pipeline.status.clone(),
-            config: pipeline.config.clone(),
-            target_dataset_id: pipeline.target_dataset_id.clone(),
-            execution_strategy: pipeline.execution_strategy.clone(),
-            schedule: pipeline.schedule.clone(),
-            last_execution_at: pipeline.last_execution_at.map(|dt| dt.into()),
-            last_execution_status: pipeline.last_execution_status.clone(),
-            last_execution_error: pipeline.last_execution_error.clone(),
-            created_by: pipeline.created_by.clone(),
-            updated_by: pipeline.updated_by.clone(),
-            created_at: pipeline.created_at.into(),
-            updated_at: pipeline.updated_at.into(),
+            id: pipeline.id,
+            tenant_id: pipeline.tenant_id,
+            workspace_id: pipeline.workspace_id,
+            name: pipeline.name,
+            description: pipeline.description,
+            status: pipeline.status,
+            config: pipeline.config,
+            target_dataset_id: pipeline.target_dataset_id,
+            execution_strategy: pipeline.execution_strategy,
+            schedule: pipeline.schedule,
+            last_execution_at: pipeline.last_execution_at,
+            last_execution_status: pipeline.last_execution_status,
+            last_execution_error: pipeline.last_execution_error,
+            created_by: pipeline.created_by,
+            updated_by: pipeline.updated_by,
+            created_at: pipeline.created_at,
+            updated_at: pipeline.updated_at,
         })
     }
 
@@ -170,7 +275,25 @@ impl ETLService for ETLServiceImpl {
             .await?
             .ok_or(ETLServiceError::PipelineNotFound(id.to_string()))?;
 
-        Ok(Self::pipeline_model_to_domain(pipeline))
+        Ok(Pipeline {
+            id: pipeline.id,
+            tenant_id: pipeline.tenant_id,
+            workspace_id: pipeline.workspace_id,
+            name: pipeline.name,
+            description: pipeline.description,
+            status: pipeline.status,
+            config: pipeline.config,
+            target_dataset_id: pipeline.target_dataset_id,
+            execution_strategy: pipeline.execution_strategy,
+            schedule: pipeline.schedule,
+            last_execution_at: pipeline.last_execution_at,
+            last_execution_status: pipeline.last_execution_status,
+            last_execution_error: pipeline.last_execution_error,
+            created_by: pipeline.created_by,
+            updated_by: pipeline.updated_by,
+            created_at: pipeline.created_at,
+            updated_at: pipeline.updated_at,
+        })
     }
 
     async fn update_pipeline(
@@ -187,7 +310,7 @@ impl ETLService for ETLServiceImpl {
 
         let mut active: PipelineActiveModel = pipeline.into();
         active.updated_by = Set(req.updated_by.map(|s| s.to_string()));
-        active.updated_at = Set(now.into());
+        active.updated_at = Set(now);
 
         if let Some(name) = req.name {
             active.name = Set(name);
@@ -213,7 +336,25 @@ impl ETLService for ETLServiceImpl {
 
         let pipeline = active.update(&self.db).await?;
 
-        Ok(Self::pipeline_model_to_domain(pipeline))
+        Ok(Pipeline {
+            id: pipeline.id,
+            tenant_id: pipeline.tenant_id,
+            workspace_id: pipeline.workspace_id,
+            name: pipeline.name,
+            description: pipeline.description,
+            status: pipeline.status,
+            config: pipeline.config,
+            target_dataset_id: pipeline.target_dataset_id,
+            execution_strategy: pipeline.execution_strategy,
+            schedule: pipeline.schedule,
+            last_execution_at: pipeline.last_execution_at,
+            last_execution_status: pipeline.last_execution_status,
+            last_execution_error: pipeline.last_execution_error,
+            created_by: pipeline.created_by,
+            updated_by: pipeline.updated_by,
+            created_at: pipeline.created_at,
+            updated_at: pipeline.updated_at,
+        })
     }
 
     async fn delete_pipeline(&self, id: &str) -> Result<(), ETLServiceError> {
@@ -239,10 +380,7 @@ impl ETLService for ETLServiceImpl {
 
         let pipelines = query.all(&self.db).await?;
 
-        Ok(pipelines
-            .into_iter()
-            .map(Self::pipeline_model_to_domain)
-            .collect())
+        Ok(pipelines)
     }
 
     async fn add_node(
@@ -269,13 +407,31 @@ impl ETLService for ETLServiceImpl {
             group_by: Set(req.group_by),
             filter_condition: Set(req.filter_condition),
             enabled: Set(req.enabled.unwrap_or(true)),
-            created_at: Set(now.into()),
-            updated_at: Set(now.into()),
+            created_at: Set(now),
+            updated_at: Set(now),
         }
         .insert(&self.db)
         .await?;
 
-        Ok(Self::node_model_to_domain(node))
+        Ok(Node {
+            id: node.id,
+            pipeline_id: node.pipeline_id,
+            node_type: node.node_type,
+            name: node.name,
+            description: node.description,
+            position: node.position,
+            config: node.config,
+            data_source_id: node.data_source_id,
+            sql_query: node.sql_query,
+            transform_type: node.transform_type,
+            aggregation: node.aggregation,
+            order_by: node.order_by,
+            group_by: node.group_by,
+            filter_condition: node.filter_condition,
+            enabled: node.enabled,
+            created_at: node.created_at,
+            updated_at: node.updated_at,
+        })
     }
 
     async fn update_node(
@@ -291,13 +447,13 @@ impl ETLService for ETLServiceImpl {
             .ok_or(ETLServiceError::NodeNotFound(id.to_string()))?;
 
         let mut active: NodeActiveModel = node.into();
-        active.updated_at = Set(now.into());
+        active.updated_at = Set(now);
 
         if let Some(name) = req.name {
             active.name = Set(name);
         }
         if let Some(description) = req.description {
-            active.description = Set(description);
+            active.description = Set(Some(description));
         }
         if let Some(position) = req.position {
             active.position = Set(position);
@@ -317,7 +473,25 @@ impl ETLService for ETLServiceImpl {
 
         let node = active.update(&self.db).await?;
 
-        Ok(Self::node_model_to_domain(node))
+        Ok(Node {
+            id: node.id,
+            pipeline_id: node.pipeline_id,
+            node_type: node.node_type,
+            name: node.name,
+            description: node.description,
+            position: node.position,
+            config: node.config,
+            data_source_id: node.data_source_id,
+            sql_query: node.sql_query,
+            transform_type: node.transform_type,
+            aggregation: node.aggregation,
+            order_by: node.order_by,
+            group_by: node.group_by,
+            filter_condition: node.filter_condition,
+            enabled: node.enabled,
+            created_at: node.created_at,
+            updated_at: node.updated_at,
+        })
     }
 
     async fn delete_node(&self, id: &str) -> Result<(), ETLServiceError> {
@@ -346,13 +520,23 @@ impl ETLService for ETLServiceImpl {
             target_node_id: Set(req.target_node_id.clone()),
             target_port: Set(req.target_port),
             config: Set(req.config),
-            created_at: Set(now.into()),
-            updated_at: Set(now.into()),
+            created_at: Set(now),
+            updated_at: Set(now),
         }
         .insert(&self.db)
         .await?;
 
-        Ok(Self::edge_model_to_domain(edge))
+        Ok(Edge {
+            id: edge.id,
+            pipeline_id: edge.pipeline_id,
+            source_node_id: edge.source_node_id,
+            source_port: edge.source_port,
+            target_node_id: edge.target_node_id,
+            target_port: edge.target_port,
+            config: edge.config,
+            created_at: edge.created_at,
+            updated_at: edge.updated_at,
+        })
     }
 
     async fn delete_edge(&self, id: &str) -> Result<(), ETLServiceError> {
@@ -390,7 +574,7 @@ impl ETLService for ETLServiceImpl {
             error_message: Set(None),
             error_stack: Set(None),
             execution_log: Set(None),
-            created_at: Set(now.into()),
+            created_at: Set(now),
         }
         .insert(&self.db)
         .await?;
@@ -402,7 +586,23 @@ impl ETLService for ETLServiceImpl {
         // 4. 写入目标数据集
         // 5. 更新执行状态
 
-        Ok(Self::execution_model_to_domain(execution))
+        Ok(Execution {
+            id: execution.id,
+            pipeline_id: execution.pipeline_id,
+            status: execution.status,
+            trigger_type: execution.trigger_type,
+            triggered_by: execution.triggered_by,
+            started_at: execution.started_at,
+            completed_at: execution.completed_at,
+            duration_ms: execution.duration_ms,
+            records_processed: execution.records_processed,
+            records_succeeded: execution.records_succeeded,
+            records_failed: execution.records_failed,
+            error_message: execution.error_message,
+            error_stack: execution.error_stack,
+            execution_log: execution.execution_log,
+            created_at: execution.created_at,
+        })
     }
 
     async fn get_executions(&self, pipeline_id: &str) -> Result<Vec<Execution>, ETLServiceError> {
@@ -412,10 +612,7 @@ impl ETLService for ETLServiceImpl {
             .all(&self.db)
             .await?;
 
-        Ok(executions
-            .into_iter()
-            .map(Self::execution_model_to_domain)
-            .collect())
+        Ok(executions)
     }
 
     async fn validate_pipeline(&self, pipeline_id: &str) -> Result<ValidationResult, ETLServiceError> {
@@ -424,12 +621,12 @@ impl ETLService for ETLServiceImpl {
             .await?
             .ok_or(ETLServiceError::PipelineNotFound(pipeline_id.to_string()))?;
 
-        let nodes = NodeEntity::find()
+        let nodes: Vec<Node> = NodeEntity::find()
             .filter(node::Column::PipelineId.eq(pipeline_id))
             .all(&self.db)
             .await?;
 
-        let edges = EdgeEntity::find()
+        let edges: Vec<Edge> = EdgeEntity::find()
             .filter(edge::Column::PipelineId.eq(pipeline_id))
             .all(&self.db)
             .await?;
@@ -476,9 +673,7 @@ impl ETLService for ETLServiceImpl {
 
 impl ETLServiceImpl {
     /// 检查图中是否存在环
-    fn has_cycle(nodes: &[NodeModel], edges: &[EdgeModel]) -> bool {
-        use std::collections::{HashMap, HashSet};
-
+    fn has_cycle(nodes: &[Node], edges: &[Edge]) -> bool {
         let mut graph: HashMap<String, Vec<String>> = HashMap::new();
         for edge in edges {
             graph
@@ -525,83 +720,5 @@ impl ETLServiceImpl {
 
         recursion_stack.remove(node_id);
         false
-    }
-
-    fn pipeline_model_to_domain(model: Model) -> Pipeline {
-        Pipeline {
-            id: model.id,
-            tenant_id: model.tenant_id,
-            workspace_id: model.workspace_id,
-            name: model.name,
-            description: model.description,
-            status: model.status,
-            config: model.config,
-            target_dataset_id: model.target_dataset_id,
-            execution_strategy: model.execution_strategy,
-            schedule: model.schedule,
-            last_execution_at: model.last_execution_at.map(|dt| dt.into()),
-            last_execution_status: model.last_execution_status,
-            last_execution_error: model.last_execution_error,
-            created_by: model.created_by,
-            updated_by: model.updated_by,
-            created_at: model.created_at.into(),
-            updated_at: model.updated_at.into(),
-        }
-    }
-
-    fn node_model_to_domain(model: NodeModel) -> Node {
-        Node {
-            id: model.id,
-            pipeline_id: model.pipeline_id,
-            node_type: model.node_type,
-            name: model.name,
-            description: model.description,
-            position: model.position,
-            config: model.config,
-            data_source_id: model.data_source_id,
-            sql_query: model.sql_query,
-            transform_type: model.transform_type,
-            aggregation: model.aggregation,
-            order_by: model.order_by,
-            group_by: model.group_by,
-            filter_condition: model.filter_condition,
-            enabled: model.enabled,
-            created_at: model.created_at.into(),
-            updated_at: model.updated_at.into(),
-        }
-    }
-
-    fn edge_model_to_domain(model: EdgeModel) -> Edge {
-        Edge {
-            id: model.id,
-            pipeline_id: model.pipeline_id,
-            source_node_id: model.source_node_id,
-            source_port: model.source_port,
-            target_node_id: model.target_node_id,
-            target_port: model.target_port,
-            config: model.config,
-            created_at: model.created_at.into(),
-            updated_at: model.updated_at.into(),
-        }
-    }
-
-    fn execution_model_to_domain(model: ExecutionModel) -> Execution {
-        Execution {
-            id: model.id,
-            pipeline_id: model.pipeline_id,
-            status: model.status,
-            trigger_type: model.trigger_type,
-            triggered_by: model.triggered_by,
-            started_at: model.started_at.map(|dt| dt.into()),
-            completed_at: model.completed_at.map(|dt| dt.into()),
-            duration_ms: model.duration_ms,
-            records_processed: model.records_processed,
-            records_succeeded: model.records_succeeded,
-            records_failed: model.records_failed,
-            error_message: model.error_message,
-            error_stack: model.error_stack,
-            execution_log: model.execution_log,
-            created_at: model.created_at.into(),
-        }
     }
 }

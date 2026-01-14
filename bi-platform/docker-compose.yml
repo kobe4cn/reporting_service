@@ -2,9 +2,9 @@
 # 启动命令: docker-compose up -d
 
 services:
-  # PostgreSQL 数据库
+  # PostgreSQL 数据库 (包含 pgvector 扩展)
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16-alpine
     container_name: insightflow-postgres
     environment:
       POSTGRES_USER: insightflow
@@ -24,21 +24,21 @@ services:
       - insightflow-network
 
   # Redis 缓存
-  redis:
-    image: redis:7-alpine
-    container_name: insightflow-redis
-    command: redis-server --appendonly yes
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - insightflow-network
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: insightflow-redis
+  #   command: redis-server --appendonly yes
+  #   ports:
+  #     - "6379:6379"
+  #   volumes:
+  #     - redis_data:/data
+  #   healthcheck:
+  #     test: ["CMD", "redis-cli", "ping"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+  #   networks:
+  #     - insightflow-network
 
   # NATS 消息队列
   nats:
@@ -71,7 +71,7 @@ services:
       CLICKHOUSE_PASSWORD: insightflow_dev
     ports:
       - "8123:8123"   # HTTP interface
-      - "9000:9000"   # Native interface
+      - "9005:9000"   # Native interface
     volumes:
       - clickhouse_data:/var/lib/clickhouse
     ulimits:
@@ -87,25 +87,25 @@ services:
       - insightflow-network
 
   # MinIO 对象存储 (S3 兼容)
-  minio:
-    image: minio/minio:latest
-    container_name: insightflow-minio
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: insightflow
-      MINIO_ROOT_PASSWORD: insightflow_dev
-    ports:
-      - "9002:9000"   # API
-      - "9001:9001"   # Console
-    volumes:
-      - minio_data:/data
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - insightflow-network
+  # minio:
+  #   image: minio/minio:latest
+  #   container_name: insightflow-minio
+  #   command: server /data --console-address ":9001"
+  #   environment:
+  #     MINIO_ROOT_USER: insightflow
+  #     MINIO_ROOT_PASSWORD: insightflow_dev
+  #   ports:
+  #     - "9002:9000"   # API
+  #     - "9001:9001"   # Console
+  #   volumes:
+  #     - minio_data:/data
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+  #   networks:
+  #     - insightflow-network
 
   # Jaeger 分布式追踪
   jaeger:
@@ -156,10 +156,10 @@ services:
 
 volumes:
   postgres_data:
-  redis_data:
+  # redis_data:
   nats_data:
   clickhouse_data:
-  minio_data:
+  # minio_data:
   prometheus_data:
   grafana_data:
 
